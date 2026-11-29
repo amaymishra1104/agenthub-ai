@@ -353,3 +353,4 @@ A complete walkthrough of the application demonstrating authentication, chatbot 
 ---
 
 AgentHub demonstrates a robust, production-ready architecture for deploying context-aware AI chatbots. By leveraging Next.js for a seamless full-stack experience, Supabase for secure data management, and Groq for high-speed AI inference, the platform delivers a secure, scalable, and highly performant user experience while strictly adhering to data ownership and anti-hallucination guardrails.
+
