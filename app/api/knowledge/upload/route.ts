@@ -1,21 +1,12 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(
   request: Request
 ) {
   try {
-    console.log(
-      "================================="
-    );
-
-    console.log(
-      "KNOWLEDGE UPLOAD API CALLED"
-    );
-
-    console.log(
-      "================================="
-    );
+    logger.debug("[UPLOAD] Knowledge upload API called");
 
     // ----------------------------------------
     // Supabase server client
@@ -35,10 +26,7 @@ export async function POST(
       await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "Authentication error:",
-        authError
-      );
+      logger.error("[UPLOAD] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -58,11 +46,6 @@ export async function POST(
         { status: 401 }
       );
     }
-
-    console.log(
-      "Authenticated user:",
-      user.id
-    );
 
     // ----------------------------------------
     // Read multipart form data
@@ -109,15 +92,7 @@ export async function POST(
       );
     }
 
-    console.log(
-      "Agent ID:",
-      agentId
-    );
-
-    console.log(
-      "File:",
-      file.name
-    );
+    logger.debug("[UPLOAD] File upload requested", { agentId, size: file.size });
 
     // ----------------------------------------
     // Validate file size
@@ -183,10 +158,7 @@ export async function POST(
         .single();
 
     if (projectError) {
-      console.error(
-        "Project lookup error:",
-        projectError
-      );
+      logger.error("[UPLOAD] Project lookup error", projectError, { agentId });
 
       return NextResponse.json(
         {
@@ -230,11 +202,6 @@ export async function POST(
     const filePath =
       `${user.id}/${agentId}/${crypto.randomUUID()}-${safeFileName}`;
 
-    console.log(
-      "Storage path:",
-      filePath
-    );
-
     // ----------------------------------------
     // Upload to Supabase Storage
     // ----------------------------------------
@@ -257,10 +224,7 @@ export async function POST(
         );
 
     if (uploadError) {
-      console.error(
-        "Storage upload error:",
-        uploadError
-      );
+      logger.error("[UPLOAD] Storage upload error", uploadError, { agentId });
 
       return NextResponse.json(
         {
@@ -272,9 +236,7 @@ export async function POST(
       );
     }
 
-    console.log(
-      "File uploaded successfully."
-    );
+    logger.debug("[UPLOAD] File uploaded to storage", { agentId });
 
     // ----------------------------------------
     // Create database document record
@@ -313,10 +275,7 @@ export async function POST(
     // ----------------------------------------
 
     if (documentError) {
-      console.error(
-        "Document database error:",
-        documentError
-      );
+      logger.error("[UPLOAD] Document database error", documentError, { agentId });
 
       await supabase.storage
         .from("knowledge-base")
@@ -334,10 +293,7 @@ export async function POST(
       );
     }
 
-    console.log(
-      "Document record created:",
-      document.id
-    );
+    logger.debug("[UPLOAD] Document record created", { documentId: document.id });
 
     // ----------------------------------------
     // Return successful response
@@ -354,19 +310,7 @@ export async function POST(
       }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "KNOWLEDGE UPLOAD ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[UPLOAD] Knowledge upload error", error);
 
     return NextResponse.json(
       {

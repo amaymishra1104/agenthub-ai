@@ -2,9 +2,11 @@
 
 import {
   FormEvent,
+  useCallback,
   useEffect,
   useState,
 } from "react";
+import { logger } from "@/lib/logger";
 
 type Conversation = {
   id: string;
@@ -86,7 +88,7 @@ export default function AgentChat({
   // LOAD CONVERSATIONS
   // ==========================================
 
-  async function loadConversations() {
+  const loadConversations = useCallback(async () => {
     try {
       setLoadingConversations(true);
 
@@ -104,10 +106,7 @@ export default function AgentChat({
         await response.text();
 
       if (!response.ok) {
-        console.error(
-          "History API response:",
-          text
-        );
+        logger.error("History API error", undefined, { status: response.status });
 
         let error =
           `Failed to load conversations (${response.status}).`;
@@ -158,10 +157,7 @@ export default function AgentChat({
 
       return loadedConversations;
     } catch (error) {
-      console.error(
-        "Conversation loading error:",
-        error
-      );
+      logger.error("Conversation loading error", error);
 
       setErrorMessage(
         error instanceof Error
@@ -175,15 +171,15 @@ export default function AgentChat({
         false
       );
     }
-  }
+  }, [agentId]);
 
   // ==========================================
   // LOAD MESSAGES
   // ==========================================
 
-  async function loadMessages(
+  const loadMessages = useCallback(async (
     conversationId: string
-  ) {
+  ) => {
     try {
       setLoadingMessages(true);
       setErrorMessage("");
@@ -202,10 +198,7 @@ export default function AgentChat({
         await response.text();
 
       if (!response.ok) {
-        console.error(
-          "Messages API response:",
-          text
-        );
+        logger.error("Messages API error", undefined, { status: response.status });
 
         let error =
           `Failed to load messages (${response.status}).`;
@@ -254,10 +247,7 @@ export default function AgentChat({
         loadedMessages
       );
     } catch (error) {
-      console.error(
-        "Message loading error:",
-        error
-      );
+      logger.error("Message loading error", error);
 
       setMessages([]);
 
@@ -271,7 +261,7 @@ export default function AgentChat({
         false
       );
     }
-  }
+  }, []);
 
   // ==========================================
   // INITIAL LOAD
@@ -296,25 +286,27 @@ export default function AgentChat({
     }
 
     initialize();
-  }, [agentId]);
+  }, [agentId, loadConversations]);
 
   // ==========================================
   // LOAD SELECTED CONVERSATION
   // ==========================================
 
   useEffect(() => {
-    if (
-      !selectedConversationId
-    ) {
-      setMessages([]);
+    if (!selectedConversationId) {
       return;
     }
 
-    loadMessages(
-      selectedConversationId
-    );
+    const activeConversationId = selectedConversationId;
+
+    async function fetchMessages() {
+      await loadMessages(activeConversationId);
+    }
+
+    fetchMessages();
   }, [
     selectedConversationId,
+    loadMessages,
   ]);
 
   // ==========================================
@@ -348,11 +340,6 @@ export default function AgentChat({
 
       const text =
         await response.text();
-
-      console.log(
-        "New conversation API status:",
-        response.status
-      );
 
       if (!response.ok) {
         let serverError = "";
@@ -389,10 +376,7 @@ export default function AgentChat({
       try {
         data = JSON.parse(text);
       } catch {
-        console.error(
-          "Invalid conversation API response:",
-          text
-        );
+        logger.error("Invalid conversation API response");
 
         throw new Error(
           "The conversation API returned invalid JSON."
@@ -435,10 +419,7 @@ export default function AgentChat({
 
       setInput("");
     } catch (error) {
-      console.error(
-        "New conversation error:",
-        error
-      );
+      logger.error("New conversation error", error);
 
       setErrorMessage(
         error instanceof Error
@@ -601,10 +582,7 @@ export default function AgentChat({
             event =
               JSON.parse(line);
           } catch {
-            console.warn(
-              "Could not parse stream line:",
-              line
-            );
+            logger.warn("Could not parse stream line");
 
             continue;
           }
@@ -827,17 +805,11 @@ export default function AgentChat({
             });
           }
         } catch {
-          console.warn(
-            "Could not parse final stream buffer:",
-            buffer
-          );
+          logger.warn("Could not parse final stream buffer");
         }
       }
     } catch (error) {
-      console.error(
-        "Streaming chat error:",
-        error
-      );
+      logger.error("Streaming chat error", error);
 
       // Remove temporary/streaming messages
       // if request failed.

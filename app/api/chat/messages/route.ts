@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -137,10 +138,7 @@ export async function GET(request: Request) {
       });
 
     if (messagesError) {
-      console.error(
-        "Messages error:",
-        messagesError
-      );
+      logger.error("Messages error", messagesError, { conversationId });
 
       return NextResponse.json(
         {
@@ -166,10 +164,7 @@ export async function GET(request: Request) {
       messages: messages || [],
     });
   } catch (error) {
-    console.error(
-      "Messages API error:",
-      error
-    );
+    logger.error("Messages API error", error);
 
     return NextResponse.json(
       {

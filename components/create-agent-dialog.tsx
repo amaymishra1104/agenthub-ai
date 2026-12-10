@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/client";
 
 export default function CreateAgentDialog() {
@@ -97,7 +98,7 @@ export default function CreateAgentDialog() {
       // Refresh the server-rendered dashboard
       router.refresh();
     } catch (error) {
-      console.error("Error creating agent:", error);
+      logger.error("Error creating agent", error);
 
       if (error instanceof Error) {
         setErrorMessage(error.message);

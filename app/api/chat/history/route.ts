@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -74,10 +75,7 @@ export async function GET(request: Request) {
       });
 
     if (conversationsError) {
-      console.error(
-        "Conversations error:",
-        conversationsError
-      );
+      logger.error("Conversations error", conversationsError, { agentId: project.id });
 
       return NextResponse.json(
         {
@@ -97,10 +95,7 @@ export async function GET(request: Request) {
       conversations: conversations || [],
     });
   } catch (error) {
-    console.error(
-      "History API error:",
-      error
-    );
+    logger.error("History API error", error);
 
     return NextResponse.json(
       {

@@ -2,10 +2,12 @@
 
 import {
   ChangeEvent,
+  useCallback,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { logger } from "@/lib/logger";
 
 type KnowledgeBaseProps = {
   agentId: string;
@@ -52,10 +54,8 @@ export default function KnowledgeBase({
   // LOAD DOCUMENTS
   // =========================================================
 
-  async function loadDocuments() {
+  const loadDocuments = useCallback(async () => {
     try {
-      setError("");
-
       const response = await fetch(
         `/api/knowledge/documents?agentId=${encodeURIComponent(
           agentId
@@ -70,15 +70,14 @@ export default function KnowledgeBase({
         await response.text();
 
       if (!response.ok) {
-        console.error(
-          "Documents API error:",
-          text
-        );
+        logger.error("Documents API error", undefined, { status: response.status });
 
         throw new Error(
           `Unable to load documents. Status ${response.status}.`
         );
       }
+
+      setError("");
 
       if (!text.trim()) {
         setDocuments([]);
@@ -93,10 +92,7 @@ export default function KnowledgeBase({
       try {
         data = JSON.parse(text);
       } catch {
-        console.error(
-          "Documents API returned invalid JSON:",
-          text
-        );
+        logger.error("Documents API returned invalid JSON");
 
         throw new Error(
           "The documents API returned an invalid response."
@@ -110,10 +106,7 @@ export default function KnowledgeBase({
 
       setDocuments(data.documents);
     } catch (error) {
-      console.error(
-        "Failed to load documents:",
-        error
-      );
+      logger.error("Failed to load documents", error);
 
       setError(
         error instanceof Error
@@ -121,15 +114,19 @@ export default function KnowledgeBase({
           : "Unable to load knowledge documents."
       );
     }
-  }
+  }, [agentId]);
 
   // =========================================================
   // LOAD DOCUMENTS WHEN AGENT CHANGES
   // =========================================================
 
   useEffect(() => {
-    loadDocuments();
-  }, [agentId]);
+    async function fetchDocuments() {
+      await loadDocuments();
+    }
+
+    fetchDocuments();
+  }, [loadDocuments]);
 
   // =========================================================
   // UPLOAD DOCUMENT
@@ -251,10 +248,7 @@ export default function KnowledgeBase({
         uploadData =
           JSON.parse(uploadText);
       } catch {
-        console.error(
-          "Upload API returned:",
-          uploadText
-        );
+        logger.error("Upload API returned invalid JSON");
 
         throw new Error(
           "The upload API returned an invalid response."
@@ -337,10 +331,7 @@ export default function KnowledgeBase({
         processData =
           JSON.parse(processText);
       } catch {
-        console.error(
-          "Process API returned:",
-          processText
-        );
+        logger.error("Process API returned invalid JSON");
 
         throw new Error(
           "The document processing API returned an invalid response."
@@ -402,10 +393,7 @@ export default function KnowledgeBase({
           "";
       }
     } catch (error) {
-      console.error(
-        "Knowledge upload/process error:",
-        error
-      );
+      logger.error("Knowledge upload/process error", error);
 
       setError(
         error instanceof Error
@@ -464,10 +452,7 @@ export default function KnowledgeBase({
       try {
         data = JSON.parse(text);
       } catch {
-        console.error(
-          "Process API returned invalid response:",
-          text
-        );
+        logger.error("Process API returned invalid response");
 
         throw new Error(
           "The document processing API returned an invalid response."
@@ -518,10 +503,7 @@ export default function KnowledgeBase({
         }. You can now generate embeddings.`
       );
     } catch (error) {
-      console.error(
-        "Document processing error:",
-        error
-      );
+      logger.error("Document processing error", error);
 
       setError(
         error instanceof Error
@@ -582,10 +564,7 @@ export default function KnowledgeBase({
       try {
         data = JSON.parse(text);
       } catch {
-        console.error(
-          "Embedding API returned:",
-          text
-        );
+        logger.error("Embedding API returned invalid JSON");
 
         throw new Error(
           "The embedding API returned an invalid response."
@@ -635,10 +614,7 @@ export default function KnowledgeBase({
         }. This document is now ready for semantic search.`
       );
     } catch (error) {
-      console.error(
-        "Embedding generation error:",
-        error
-      );
+      logger.error("Embedding generation error", error);
 
       setError(
         error instanceof Error
@@ -700,10 +676,7 @@ export default function KnowledgeBase({
         try {
           data = JSON.parse(text);
         } catch {
-          console.error(
-            "Delete API returned invalid JSON:",
-            text
-          );
+          logger.error("Delete API returned invalid JSON");
         }
       }
 
@@ -727,10 +700,7 @@ export default function KnowledgeBase({
         `"${document.file_name}" was deleted successfully.`
       );
     } catch (error) {
-      console.error(
-        "Document deletion error:",
-        error
-      );
+      logger.error("Document deletion error", error);
 
       setError(
         error instanceof Error

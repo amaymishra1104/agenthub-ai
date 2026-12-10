@@ -1,20 +1,11 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
   try {
-    console.log(
-      "================================="
-    );
-
-    console.log(
-      "CREATE CONVERSATION API CALLED"
-    );
-
-    console.log(
-      "================================="
-    );
+    logger.debug("[CHAT] Create conversation API called");
 
     // ------------------------------------------
     // Create Supabase server client
@@ -31,16 +22,8 @@ export async function POST(request: Request) {
       error: authError,
     } = await supabase.auth.getUser();
 
-    console.log(
-      "Authenticated user:",
-      user?.id
-    );
-
     if (authError) {
-      console.error(
-        "Auth error:",
-        authError
-      );
+      logger.error("[CHAT] Auth error", authError);
 
       return NextResponse.json(
         {
@@ -72,10 +55,7 @@ export async function POST(request: Request) {
     const agentId =
       body.agentId;
 
-    console.log(
-      "Agent ID:",
-      agentId
-    );
+    logger.debug("[CHAT] Create conversation requested", { agentId });
 
     if (
       !agentId ||
@@ -105,10 +85,7 @@ export async function POST(request: Request) {
       .single();
 
     if (projectError) {
-      console.error(
-        "Project lookup error:",
-        projectError
-      );
+      logger.error("Project lookup error", projectError, { agentId });
 
       return NextResponse.json(
         {
@@ -148,10 +125,7 @@ export async function POST(request: Request) {
       updated_at: now,
     };
 
-    console.log(
-      "Creating conversation:",
-      conversation
-    );
+    logger.debug("[CHAT] Creating conversation", { conversationId, projectId: project.id });
 
     const {
       error: insertError,
@@ -160,10 +134,7 @@ export async function POST(request: Request) {
       .insert(conversation);
 
     if (insertError) {
-      console.error(
-        "Conversation insert error:",
-        insertError
-      );
+      logger.error("Conversation insert error", insertError, { projectId: project.id });
 
       return NextResponse.json(
         {
@@ -175,10 +146,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(
-      "Conversation created successfully:",
-      conversationId
-    );
+    logger.debug("[CHAT] Conversation created successfully", { conversationId });
 
     // ------------------------------------------
     // Return conversation
@@ -194,19 +162,7 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "CREATE CONVERSATION ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[CHAT] Create conversation error", error);
 
     return NextResponse.json(
       {

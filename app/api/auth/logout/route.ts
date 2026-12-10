@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST() {
-  console.log("=================================");
-  console.log("[AUTH] Logout API called");
-  console.log("=================================");
+  logger.debug("[AUTH] Logout API called");
 
   try {
     const supabase = await createClient();
@@ -13,10 +12,7 @@ export async function POST() {
       await supabase.auth.signOut();
 
     if (error) {
-      console.error(
-        "[AUTH] Supabase logout error:",
-        error
-      );
+      logger.error("[AUTH] Supabase logout error", error);
 
       return NextResponse.json(
         {
@@ -29,9 +25,7 @@ export async function POST() {
       );
     }
 
-    console.log(
-      "[AUTH] Logout successful"
-    );
+    logger.debug("[AUTH] Logout successful");
 
     return NextResponse.json(
       {
@@ -44,10 +38,7 @@ export async function POST() {
       }
     );
   } catch (error) {
-    console.error(
-      "[AUTH] Unexpected logout error:",
-      error
-    );
+    logger.error("[AUTH] Unexpected logout error", error);
 
     return NextResponse.json(
       {

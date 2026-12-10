@@ -74,7 +74,7 @@ export default function AgentConfiguration({
         </h2>
 
         <p className="mt-1 text-sm leading-6 text-gray-500">
-          Configure your agent's identity and behavior.
+          Configure your agent&apos;s identity and behavior.
           These instructions are used when generating
           responses.
         </p>

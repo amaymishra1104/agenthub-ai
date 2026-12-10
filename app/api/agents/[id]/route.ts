@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 type RouteContext = {
@@ -86,10 +87,7 @@ export async function GET(
       .maybeSingle();
 
     if (promptError) {
-      console.error(
-        "Prompt query error:",
-        promptError
-      );
+      logger.error("Prompt query error", promptError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -107,10 +105,7 @@ export async function GET(
       prompt: prompt ?? null,
     });
   } catch (error) {
-    console.error(
-      "GET /api/agents/[id] error:",
-      error
-    );
+    logger.error("GET /api/agents/[id] error", error);
 
     return NextResponse.json(
       {
@@ -252,10 +247,7 @@ export async function PATCH(
       .single();
 
     if (updateProjectError) {
-      console.error(
-        "Project update error:",
-        updateProjectError
-      );
+      logger.error("Project update error", updateProjectError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -287,10 +279,7 @@ export async function PATCH(
       .maybeSingle();
 
     if (existingPromptError) {
-      console.error(
-        "Existing prompt query error:",
-        existingPromptError
-      );
+      logger.error("Existing prompt query error", existingPromptError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -323,10 +312,7 @@ export async function PATCH(
         );
 
       if (updatePromptError) {
-        console.error(
-          "Prompt update error:",
-          updatePromptError
-        );
+        logger.error("Prompt update error", updatePromptError, { agentId: id });
 
         return NextResponse.json(
           {
@@ -356,10 +342,7 @@ export async function PATCH(
         });
 
       if (insertPromptError) {
-        console.error(
-          "Prompt insert error:",
-          insertPromptError
-        );
+        logger.error("Prompt insert error", insertPromptError, { agentId: id });
 
         return NextResponse.json(
           {
@@ -385,10 +368,7 @@ export async function PATCH(
         "Agent configuration saved successfully.",
     });
   } catch (error) {
-    console.error(
-      "PATCH /api/agents/[id] error:",
-      error
-    );
+    logger.error("PATCH /api/agents/[id] error", error);
 
     return NextResponse.json(
       {
@@ -415,22 +395,7 @@ export async function DELETE(
   try {
     const { id } = await context.params;
 
-    console.log(
-      "================================="
-    );
-
-    console.log(
-      "DELETE AGENT API CALLED"
-    );
-
-    console.log(
-      "Agent ID:",
-      id
-    );
-
-    console.log(
-      "================================="
-    );
+    logger.debug("DELETE /api/agents/[id] called", { agentId: id });
 
     const supabase =
       await createClient();
@@ -487,10 +452,7 @@ export async function DELETE(
       projectError ||
       !project
     ) {
-      console.error(
-        "Agent ownership check failed:",
-        projectError
-      );
+      logger.error("Agent ownership check failed", projectError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -503,10 +465,7 @@ export async function DELETE(
       );
     }
 
-    console.log(
-      "Deleting agent:",
-      project.name
-    );
+    logger.debug("Deleting agent", { agentId: id });
 
     // ========================================================
     // DELETE MESSAGES
@@ -528,10 +487,7 @@ export async function DELETE(
     if (
       conversationsFetchError
     ) {
-      console.error(
-        "Conversation lookup error:",
-        conversationsFetchError
-      );
+      logger.error("Conversation lookup error", conversationsFetchError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -573,10 +529,7 @@ export async function DELETE(
       if (
         messagesDeleteError
       ) {
-        console.error(
-          "Messages deletion error:",
-          messagesDeleteError
-        );
+        logger.error("Messages deletion error", messagesDeleteError, { agentId: id });
 
         return NextResponse.json(
           {
@@ -610,10 +563,7 @@ export async function DELETE(
     if (
       conversationsDeleteError
     ) {
-      console.error(
-        "Conversations deletion error:",
-        conversationsDeleteError
-      );
+      logger.error("Conversations deletion error", conversationsDeleteError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -649,10 +599,7 @@ export async function DELETE(
     if (
       documentsFetchError
     ) {
-      console.error(
-        "Knowledge document lookup error:",
-        documentsFetchError
-      );
+      logger.error("Knowledge document lookup error", documentsFetchError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -700,10 +647,7 @@ export async function DELETE(
       if (
         chunksDeleteError
       ) {
-        console.error(
-          "Knowledge chunks deletion error:",
-          chunksDeleteError
-        );
+        logger.error("Knowledge chunks deletion error", chunksDeleteError, { agentId: id });
 
         return NextResponse.json(
           {
@@ -739,10 +683,7 @@ export async function DELETE(
     if (
       documentsDeleteError
     ) {
-      console.error(
-        "Knowledge documents deletion error:",
-        documentsDeleteError
-      );
+      logger.error("Knowledge documents deletion error", documentsDeleteError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -774,10 +715,7 @@ export async function DELETE(
     if (
       promptsDeleteError
     ) {
-      console.error(
-        "Prompts deletion error:",
-        promptsDeleteError
-      );
+      logger.error("Prompts deletion error", promptsDeleteError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -814,10 +752,7 @@ export async function DELETE(
     if (
       projectDeleteError
     ) {
-      console.error(
-        "Project deletion error:",
-        projectDeleteError
-      );
+      logger.error("Project deletion error", projectDeleteError, { agentId: id });
 
       return NextResponse.json(
         {
@@ -835,14 +770,7 @@ export async function DELETE(
     // SUCCESS
     // ========================================================
 
-    console.log(
-      "Agent deleted successfully:",
-      id
-    );
-
-    console.log(
-      "================================="
-    );
+    logger.debug("Agent deleted successfully", { agentId: id });
 
     return NextResponse.json(
       {
@@ -858,10 +786,7 @@ export async function DELETE(
       }
     );
   } catch (error) {
-    console.error(
-      "DELETE /api/agents/[id] error:",
-      error
-    );
+    logger.error("DELETE /api/agents/[id] error", error);
 
     return NextResponse.json(
       {

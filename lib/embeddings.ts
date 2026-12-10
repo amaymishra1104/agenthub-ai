@@ -1,4 +1,5 @@
 import { InferenceClient } from "@huggingface/inference";
+import { logger } from "@/lib/logger";
 
 const MODEL = "sentence-transformers/all-MiniLM-L6-v2";
 
@@ -33,9 +34,7 @@ export async function generateEmbedding(
 
   const hf = getHuggingFaceClient();
 
-  console.log(
-    "[Embeddings] Generating embedding using Hugging Face..."
-  );
+  logger.debug("[Embeddings] Generating embedding using Hugging Face");
 
   const output = await hf.featureExtraction({
     model: MODEL,
@@ -60,10 +59,7 @@ export async function generateEmbedding(
     embedding = output as number[];
   }
 
-  console.log(
-    "[Embeddings] Generated dimensions:",
-    embedding.length
-  );
+  logger.debug("[Embeddings] Generated dimensions", { dimensions: embedding.length });
 
   if (embedding.length !== 384) {
     throw new Error(

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -48,10 +49,7 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${baseUrl}/dashboard`);
     }
 
-    console.error(
-      "Error exchanging confirmation code:",
-      error
-    );
+    logger.error("Error exchanging confirmation code", error);
   }
 
   const baseUrl = "https://agenthub-ai-ujxo.onrender.com";

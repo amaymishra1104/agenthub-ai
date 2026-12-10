@@ -7,6 +7,7 @@ import {
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/client";
 
 function getLoginErrorMessage(
@@ -181,10 +182,7 @@ export default function LoginPage() {
         );
 
       if (error) {
-        console.error(
-          "Supabase login error:",
-          error
-        );
+        logger.error("Supabase login error", error);
 
         throw error;
       }
@@ -205,10 +203,7 @@ export default function LoginPage() {
       router.refresh();
 
     } catch (error) {
-      console.error(
-        "Login error:",
-        error
-      );
+      logger.error("Login error", error);
 
       setErrorMessage(
         getLoginErrorMessage(
@@ -355,7 +350,7 @@ export default function LoginPage() {
 
         <div className="mt-6 text-center text-sm text-gray-600">
 
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
 
           <Link
             href="/signup"

@@ -6,6 +6,7 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/client";
 
 type SupabaseLikeError = {
@@ -77,9 +78,7 @@ function isAlreadyRegisteredError(
   );
 }
 
-function resolveEmailRedirectTo(
-  origin: string
-): string {
+function resolveEmailRedirectTo(): string {
   const configuredRedirect =
     process.env
       .NEXT_PUBLIC_AUTH_REDIRECT_TO;
@@ -307,13 +306,8 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const origin =
-        window.location.origin;
-
       const emailRedirectTo =
-        resolveEmailRedirectTo(
-          origin
-        );
+        resolveEmailRedirectTo();
 
       let {
         data,
@@ -337,9 +331,9 @@ export default function SignupPage() {
           error
         )
       ) {
-        console.warn(
-          "Primary signup failed. Retrying without custom redirect URL:",
-          error
+        logger.warn(
+          "Primary signup failed. Retrying without custom redirect URL",
+          { code: getErrorDetails(error).code }
         );
 
         const fallbackSignupResult =
@@ -390,16 +384,16 @@ export default function SignupPage() {
             return;
           }
 
-          console.error(
-            "Resend confirmation error:",
+          logger.error(
+            "Resend confirmation error",
             resendError
           );
         }
       }
 
       if (error) {
-        console.error(
-          "Supabase signup error:",
+        logger.error(
+          "Supabase signup error",
           error
         );
 
@@ -438,10 +432,7 @@ export default function SignupPage() {
       setConfirmPassword("");
 
     } catch (error) {
-      console.error(
-        "Signup error:",
-        error
-      );
+      logger.error("Signup error", error);
 
       setErrorMessage(
         getSignupErrorMessage(

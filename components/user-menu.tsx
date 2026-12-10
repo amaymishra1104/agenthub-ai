@@ -10,6 +10,7 @@ import {
   ChevronDown,
   LogOut,
 } from "lucide-react";
+import { logger } from "@/lib/logger";
 
 type UserMenuProps = {
   email: string;
@@ -74,10 +75,6 @@ export default function UserMenu({
     setLoggingOut(true);
 
     try {
-      console.log(
-        "[AUTH] Starting logout..."
-      );
-
       const response =
         await fetch(
           "/api/auth/logout",
@@ -90,12 +87,6 @@ export default function UserMenu({
             credentials: "include",
           }
         );
-
-      console.log(
-        "[AUTH] Logout response:",
-        response.status,
-        response.statusText
-      );
 
       // ======================================
       // READ RESPONSE SAFELY
@@ -120,12 +111,12 @@ export default function UserMenu({
         data =
           await response.json();
       } else {
-        const text =
-          await response.text();
+        await response.text();
 
-        console.error(
-          "[AUTH] Logout API returned non-JSON response:",
-          text.slice(0, 500)
+        logger.error(
+          "[AUTH] Logout API returned non-JSON response",
+          undefined,
+          { status: response.status }
         );
 
         throw new Error(
@@ -144,10 +135,6 @@ export default function UserMenu({
         );
       }
 
-      console.log(
-        "[AUTH] Logout successful"
-      );
-
       // ======================================
       // REDIRECT
       // ======================================
@@ -156,8 +143,8 @@ export default function UserMenu({
         "/login"
       );
     } catch (error) {
-      console.error(
-        "[AUTH] Logout error:",
+      logger.error(
+        "[AUTH] Logout error",
         error
       );
 

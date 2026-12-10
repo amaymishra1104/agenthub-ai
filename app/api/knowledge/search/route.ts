@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 
 export async function POST(request: Request) {
   try {
-    console.log("=================================");
-    console.log("KNOWLEDGE SEARCH API CALLED");
-    console.log("=================================");
+    logger.debug("[SEARCH] Knowledge search API called");
 
     // ========================================
     // SUPABASE CLIENT
@@ -25,10 +24,7 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "Authentication error:",
-        authError
-      );
+      logger.error("[SEARCH] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -80,15 +76,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(
-      "Project ID:",
-      projectId
-    );
-
-    console.log(
-      "Query:",
-      query
-    );
+    logger.debug("[SEARCH] Query received", { projectId, queryLength: query.length });
 
     // ========================================
     // VERIFY PROJECT OWNERSHIP
@@ -105,10 +93,7 @@ export async function POST(request: Request) {
       .single();
 
     if (projectError || !project) {
-      console.error(
-        "Project ownership error:",
-        projectError
-      );
+      logger.error("[SEARCH] Project ownership error", projectError, { projectId });
 
       return NextResponse.json(
         {
@@ -123,19 +108,10 @@ export async function POST(request: Request) {
     // GENERATE QUERY EMBEDDING
     // ========================================
 
-    console.log(
-      "Generating query embedding..."
-    );
-
     const queryEmbedding =
       await generateEmbedding(
         query.trim()
       );
-
-    console.log(
-      "Query embedding dimensions:",
-      queryEmbedding.length
-    );
 
     if (
       queryEmbedding.length !== 384
@@ -148,10 +124,6 @@ export async function POST(request: Request) {
     // ========================================
     // VECTOR SEARCH
     // ========================================
-
-    console.log(
-      "Searching knowledge base..."
-    );
 
     const {
       data: matches,
@@ -170,10 +142,7 @@ export async function POST(request: Request) {
     );
 
     if (searchError) {
-      console.error(
-        "Vector search error:",
-        searchError
-      );
+      logger.error("[SEARCH] Vector search error", searchError, { projectId });
 
       throw new Error(
         `Vector search failed: ${searchError.message}`
@@ -189,42 +158,10 @@ export async function POST(request: Request) {
         ? matches
         : [];
 
-    console.log(
-      "Knowledge matches found:",
-      results.length
-    );
-
-    // ========================================
-    // LOG MATCHES
-    // ========================================
-
-    results.forEach(
-      (
-        result: {
-          id: string;
-          document_id: string;
-          project_id: string;
-          content: string;
-          chunk_index: number;
-          similarity: number;
-        },
-        index: number
-      ) => {
-        console.log(
-          `Match ${index + 1}:`
-        );
-
-        console.log(
-          "Similarity:",
-          result.similarity
-        );
-
-        console.log(
-          "Content:",
-          result.content
-        );
-      }
-    );
+    logger.debug("[SEARCH] Knowledge matches found", {
+      projectId,
+      count: results.length,
+    });
 
     // ========================================
     // RETURN RESULTS
@@ -241,19 +178,7 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "KNOWLEDGE SEARCH ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[SEARCH] Knowledge search error", error);
 
     return NextResponse.json(
       {

@@ -8,6 +8,7 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { logger } from "@/lib/logger";
 
 type DeleteAgentButtonProps = {
   agentId: string;
@@ -79,10 +80,7 @@ export default function DeleteAgentButton({
       // from the dashboard.
       window.location.reload();
     } catch (error) {
-      console.error(
-        "Delete agent error:",
-        error
-      );
+      logger.error("Delete agent error", error);
 
       setError(
         error instanceof Error

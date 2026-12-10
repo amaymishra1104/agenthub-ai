@@ -5,6 +5,7 @@ import Groq from "groq-sdk";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 
@@ -286,9 +287,7 @@ export async function POST(
       process.env.GROQ_API_KEY;
 
     if (!apiKey) {
-      console.error(
-        "[CHAT] GROQ_API_KEY is missing."
-      );
+      logger.error("[CHAT] GROQ_API_KEY is missing");
 
       return NextResponse.json(
         {
@@ -322,10 +321,7 @@ export async function POST(
       await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "[CHAT] Authentication error:",
-        authError
-      );
+      logger.error("[CHAT] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -415,10 +411,7 @@ export async function POST(
       projectError ||
       !project
     ) {
-      console.error(
-        "[CHAT] Agent ownership error:",
-        projectError
-      );
+      logger.error("[CHAT] Agent ownership error", projectError, { agentId });
 
       return NextResponse.json(
         {
@@ -454,10 +447,7 @@ export async function POST(
         .maybeSingle();
 
     if (promptError) {
-      console.error(
-        "[CHAT] Prompt loading error:",
-        promptError
-      );
+      logger.error("[CHAT] Prompt loading error", promptError, { agentId: project.id });
 
       return NextResponse.json(
         {
@@ -516,10 +506,7 @@ export async function POST(
       conversationError ||
       !conversation
     ) {
-      console.error(
-        "[CHAT] Conversation error:",
-        conversationError
-      );
+      logger.error("[CHAT] Conversation error", conversationError, { conversationId: requestedConversationId });
 
       return NextResponse.json(
         {
@@ -558,10 +545,7 @@ export async function POST(
         );
 
     if (historyError) {
-      console.error(
-        "[CHAT] History error:",
-        historyError
-      );
+      logger.error("[CHAT] History error", historyError, { conversationId });
 
       return NextResponse.json(
         {
@@ -622,10 +606,7 @@ export async function POST(
     if (
       userMessageInsertError
     ) {
-      console.error(
-        "[CHAT] User message insert error:",
-        userMessageInsertError
-      );
+      logger.error("[CHAT] User message insert error", userMessageInsertError, { conversationId });
 
       return NextResponse.json(
         {
@@ -650,27 +631,10 @@ export async function POST(
       0;
 
     try {
-      console.log(
-        "================================="
-      );
-
-      console.log(
-        "[RAG] Starting knowledge retrieval"
-      );
-
-      console.log(
-        "[RAG] Query:",
-        trimmedMessage
-      );
-
-      console.log(
-        "[RAG] Agent:",
-        project.id
-      );
-
-      console.log(
-        "================================="
-      );
+      logger.debug("[RAG] Starting knowledge retrieval", {
+        agentId: project.id,
+        queryLength: trimmedMessage.length,
+      });
 
       // ------------------------------------------------------
       // First query: exact user question
@@ -690,9 +654,7 @@ export async function POST(
         );
       }
 
-      console.log(
-        "[RAG] Primary embedding generated."
-      );
+      logger.debug("[RAG] Primary embedding generated");
 
       const {
         data:
@@ -729,10 +691,7 @@ export async function POST(
           ? primaryMatches
           : [];
 
-      console.log(
-        "[RAG] Primary matches:",
-        firstMatches.length
-      );
+      logger.debug("[RAG] Primary matches", { count: firstMatches.length });
 
       // ------------------------------------------------------
       // Determine best primary result
@@ -762,10 +721,7 @@ export async function POST(
       topSimilarity =
         primaryBest;
 
-      console.log(
-        "[RAG] Primary top similarity:",
-        primaryBest
-      );
+      logger.debug("[RAG] Primary top similarity", { similarity: primaryBest });
 
       // ------------------------------------------------------
       // Second query when primary retrieval is weak
@@ -792,14 +748,7 @@ export async function POST(
           expandedQuery !==
           trimmedMessage
         ) {
-          console.log(
-            "[RAG] Primary result is weak."
-          );
-
-          console.log(
-            "[RAG] Expanded query:",
-            expandedQuery
-          );
+          logger.debug("[RAG] Primary result is weak; running expanded query");
 
           const expandedEmbedding =
             await generateEmbedding(
@@ -838,10 +787,7 @@ export async function POST(
           if (
             expandedSearchError
           ) {
-            console.error(
-              "[RAG] Expanded search failed:",
-              expandedSearchError
-            );
+            logger.error("[RAG] Expanded search failed", expandedSearchError);
           } else {
             secondMatches =
               Array.isArray(
@@ -851,10 +797,7 @@ export async function POST(
                 : [];
           }
 
-          console.log(
-            "[RAG] Expanded matches:",
-            secondMatches.length
-          );
+          logger.debug("[RAG] Expanded matches", { count: secondMatches.length });
         }
       }
 
@@ -868,44 +811,12 @@ export async function POST(
           secondMatches,
         ]);
 
-      console.log(
-        "[RAG] Merged unique matches:",
-        mergedMatches.length
-      );
-
-      // ------------------------------------------------------
-      // Log merged results
-      // ------------------------------------------------------
-
-      mergedMatches
-        .slice(
-          0,
-          MAX_KNOWLEDGE_MATCHES
-        )
-        .forEach(
-          (
-            match,
-            index
-          ) => {
-            console.log(
-              `[RAG] Final match ${
-                index + 1
-              } similarity:`,
-              match.similarity
-            );
-
-            console.log(
-              `[RAG] Final match ${
-                index + 1
-              } preview:`,
-              match.content
-                ?.slice(
-                  0,
-                  300
-                )
-            );
-          }
-        );
+      logger.debug("[RAG] Merged unique matches", {
+        count: mergedMatches.length,
+        topSimilarities: mergedMatches
+          .slice(0, MAX_KNOWLEDGE_MATCHES)
+          .map((m) => m.similarity),
+      });
 
       // ------------------------------------------------------
       // Filter final relevant matches
@@ -929,10 +840,7 @@ export async function POST(
             MAX_KNOWLEDGE_MATCHES
           );
 
-      console.log(
-        "[RAG] Relevant matches:",
-        relevantMatches.length
-      );
+      logger.debug("[RAG] Relevant matches", { count: relevantMatches.length });
 
       if (
         relevantMatches.length >
@@ -964,28 +872,12 @@ export async function POST(
               "\n\n--------------------\n\n"
             );
 
-        console.log(
-          "[RAG] Knowledge context created."
-        );
-
-        console.log(
-          "[RAG] Final top similarity:",
-          topSimilarity
-        );
+        logger.debug("[RAG] Knowledge context created", { topSimilarity });
       } else {
-        console.log(
-          "[RAG] No sufficiently relevant knowledge found."
-        );
+        logger.debug("[RAG] No sufficiently relevant knowledge found");
       }
-
-      console.log(
-        "================================="
-      );
     } catch (knowledgeError) {
-      console.error(
-        "[RAG] Knowledge retrieval failed:",
-        knowledgeError
-      );
+      logger.error("[RAG] Knowledge retrieval failed", knowledgeError);
 
       return NextResponse.json(
         {
@@ -1092,19 +984,10 @@ ${
     // 14. GROQ STREAM
     // ========================================================
 
-    console.log(
-      "[AI] Starting Groq response generation."
-    );
-
-    console.log(
-      "[AI] Knowledge available:",
-      hasRelevantKnowledge
-    );
-
-    console.log(
-      "[AI] Top similarity:",
-      topSimilarity
-    );
+    logger.debug("[AI] Starting Groq response generation", {
+      hasRelevantKnowledge,
+      topSimilarity,
+    });
 
     const stream =
       await groq.chat.completions.create(
@@ -1307,10 +1190,7 @@ ${
 
             controller.close();
           } catch (error) {
-            console.error(
-              "[AI] Streaming error:",
-              error
-            );
+            logger.error("[AI] Streaming error", error);
 
             controller.enqueue(
               encoder.encode(
@@ -1354,19 +1234,7 @@ ${
       }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "[CHAT] CHAT API ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[CHAT] Unhandled error", error);
 
     return NextResponse.json(
       {

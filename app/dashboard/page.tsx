@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { logger } from "@/lib/logger";
 import CreateAgentDialog from "@/components/create-agent-dialog";
 import DeleteAgentButton from "@/components/delete-agent-button";
 import UserMenu from "@/components/user-menu";
@@ -37,10 +38,7 @@ export default async function DashboardPage() {
     });
 
   if (error) {
-    console.error(
-      "Error fetching projects:",
-      error
-    );
+    logger.error("Error fetching projects", error);
   }
 
   const agents = projects ?? [];

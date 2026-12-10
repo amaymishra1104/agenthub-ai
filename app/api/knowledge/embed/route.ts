@@ -3,14 +3,13 @@ export const maxDuration = 60;
 
 import { NextResponse } from "next/server";
 
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 
 export async function POST(request: Request) {
   try {
-    console.log("=================================");
-    console.log("KNOWLEDGE EMBEDDING API CALLED");
-    console.log("=================================");
+    logger.debug("[EMBED] Knowledge embedding API called");
 
     const supabase = await createClient();
 
@@ -24,10 +23,7 @@ export async function POST(request: Request) {
     } = await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "Authentication error:",
-        authError
-      );
+      logger.error("[EMBED] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -66,10 +62,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(
-      "Document ID:",
-      documentId
-    );
+    logger.debug("[EMBED] Processing document", { documentId });
 
     // ========================================
     // GET DOCUMENT
@@ -87,10 +80,7 @@ export async function POST(request: Request) {
       .single();
 
     if (documentError) {
-      console.error(
-        "Document lookup error:",
-        documentError
-      );
+      logger.error("[EMBED] Document lookup error", documentError, { documentId });
 
       return NextResponse.json(
         {
@@ -126,10 +116,7 @@ export async function POST(request: Request) {
       .single();
 
     if (projectError || !project) {
-      console.error(
-        "Project ownership error:",
-        projectError
-      );
+      logger.error("[EMBED] Project ownership error", projectError, { documentId });
 
       return NextResponse.json(
         {
@@ -161,10 +148,7 @@ export async function POST(request: Request) {
       });
 
     if (chunksError) {
-      console.error(
-        "Chunk lookup error:",
-        chunksError
-      );
+      logger.error("[EMBED] Chunk lookup error", chunksError, { documentId });
 
       return NextResponse.json(
         {
@@ -189,10 +173,7 @@ export async function POST(request: Request) {
       );
     }
 
-    console.log(
-      "Chunks found:",
-      chunks.length
-    );
+    logger.debug("[EMBED] Chunks found", { documentId, count: chunks.length });
 
     // ========================================
     // GENERATE AND SAVE EMBEDDINGS
@@ -201,11 +182,11 @@ export async function POST(request: Request) {
     let processed = 0;
 
     for (const chunk of chunks) {
-      console.log(
-        `Generating embedding ${
-          chunk.chunk_index + 1
-        }/${chunks.length}`
-      );
+      logger.debug("[EMBED] Generating chunk embedding", {
+        documentId,
+        chunkIndex: chunk.chunk_index + 1,
+        total: chunks.length,
+      });
 
       // --------------------------------------
       // Generate embedding
@@ -215,11 +196,6 @@ export async function POST(request: Request) {
         await generateEmbedding(
           chunk.content
         );
-
-      console.log(
-        "Embedding dimensions:",
-        embedding.length
-      );
 
       // --------------------------------------
       // Validate dimension
@@ -245,19 +221,12 @@ export async function POST(request: Request) {
         .eq("id", chunk.id);
 
       if (updateError) {
-        console.error(
-          "DATABASE UPDATE ERROR:",
-          updateError
-        );
+        logger.error("[EMBED] Database update error", updateError, { chunkId: chunk.id });
 
         throw new Error(
           `Failed to save embedding: ${updateError.message}`
         );
       }
-
-      console.log(
-        "Database update request succeeded."
-      );
 
       // --------------------------------------
       // Verify separately
@@ -273,10 +242,7 @@ export async function POST(request: Request) {
         .limit(1);
 
       if (verificationError) {
-        console.error(
-          "Embedding verification error:",
-          verificationError
-        );
+        logger.error("[EMBED] Embedding verification error", verificationError, { chunkId: chunk.id });
 
         throw new Error(
           `Embedding was updated but could not be verified: ${verificationError.message}`
@@ -300,10 +266,6 @@ export async function POST(request: Request) {
         );
       }
 
-      console.log(
-        "Embedding successfully verified in database."
-      );
-
       processed++;
     }
 
@@ -311,15 +273,7 @@ export async function POST(request: Request) {
     // SUCCESS
     // ========================================
 
-    console.log("=================================");
-    console.log(
-      "EMBEDDING PROCESS COMPLETE"
-    );
-    console.log(
-      "Processed:",
-      processed
-    );
-    console.log("=================================");
+    logger.debug("[EMBED] Embedding process complete", { documentId, processed });
 
     return NextResponse.json(
       {
@@ -332,12 +286,7 @@ export async function POST(request: Request) {
       { status: 200 }
     );
   } catch (error) {
-    console.error("=================================");
-    console.error(
-      "KNOWLEDGE EMBEDDING ERROR"
-    );
-    console.error(error);
-    console.error("=================================");
+    logger.error("[EMBED] Knowledge embedding error", error);
 
     return NextResponse.json(
       {

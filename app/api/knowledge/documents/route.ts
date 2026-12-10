@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 const STORAGE_BUCKET = "knowledge-base";
 
 export async function GET(request: Request) {
   try {
-    console.log("=================================");
-    console.log("KNOWLEDGE DOCUMENTS API CALLED");
-    console.log("=================================");
+    logger.debug("[KNOWLEDGE] Documents GET called");
 
     const supabase = await createClient();
 
@@ -21,10 +20,7 @@ export async function GET(request: Request) {
     } = await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "Authentication error:",
-        authError
-      );
+      logger.error("[KNOWLEDGE] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -67,7 +63,7 @@ export async function GET(request: Request) {
       );
     }
 
-    console.log("Agent ID:", agentId);
+    logger.debug("[KNOWLEDGE] Listing documents", { agentId });
 
     // ========================================
     // VERIFY AGENT OWNERSHIP
@@ -84,10 +80,7 @@ export async function GET(request: Request) {
       .single();
 
     if (projectError || !project) {
-      console.error(
-        "Project ownership error:",
-        projectError
-      );
+      logger.error("[KNOWLEDGE] Project ownership error", projectError, { agentId });
 
       return NextResponse.json(
         {
@@ -118,10 +111,7 @@ export async function GET(request: Request) {
       });
 
     if (documentsError) {
-      console.error(
-        "Documents query error:",
-        documentsError
-      );
+      logger.error("[KNOWLEDGE] Documents query error", documentsError, { agentId });
 
       return NextResponse.json(
         {
@@ -165,10 +155,7 @@ export async function GET(request: Request) {
         );
 
       if (chunksError) {
-        console.error(
-          "Knowledge chunks query error:",
-          chunksError
-        );
+        logger.error("[KNOWLEDGE] Knowledge chunks query error", chunksError, { agentId });
 
         return NextResponse.json(
           {
@@ -235,26 +222,10 @@ export async function GET(request: Request) {
     // SUCCESS
     // ========================================
 
-    console.log(
-      "Documents found:",
-      enrichedDocuments.length
-    );
-
-    console.log(
-      "Document status:",
-      enrichedDocuments.map(
-        (document) => ({
-          file_name:
-            document.file_name,
-          chunks:
-            document.chunk_count,
-          embedded:
-            document.embedded_chunk_count,
-          ready:
-            document.embedded,
-        })
-      )
-    );
+    logger.debug("[KNOWLEDGE] Documents loaded", {
+      agentId,
+      count: enrichedDocuments.length,
+    });
 
     return NextResponse.json(
       {
@@ -266,19 +237,7 @@ export async function GET(request: Request) {
       }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "KNOWLEDGE DOCUMENTS API ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[KNOWLEDGE] Documents GET error", error);
 
     return NextResponse.json(
       {
@@ -302,9 +261,7 @@ export async function DELETE(
   request: Request
 ) {
   try {
-    console.log("=================================");
-    console.log("DELETE KNOWLEDGE DOCUMENT API");
-    console.log("=================================");
+    logger.debug("[KNOWLEDGE] Document DELETE called");
 
     const supabase =
       await createClient();
@@ -320,10 +277,7 @@ export async function DELETE(
       await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "Authentication error:",
-        authError
-      );
+      logger.error("[KNOWLEDGE] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -371,10 +325,7 @@ export async function DELETE(
       );
     }
 
-    console.log(
-      "Document ID:",
-      documentId
-    );
+    logger.debug("[KNOWLEDGE] Deleting document", { documentId });
 
     // ========================================
     // GET DOCUMENT
@@ -399,10 +350,7 @@ export async function DELETE(
       documentError ||
       !document
     ) {
-      console.error(
-        "Document lookup error:",
-        documentError
-      );
+      logger.error("[KNOWLEDGE] Document lookup error", documentError, { documentId });
 
       return NextResponse.json(
         {
@@ -440,10 +388,7 @@ export async function DELETE(
       projectError ||
       !project
     ) {
-      console.error(
-        "Project ownership error:",
-        projectError
-      );
+      logger.error("[KNOWLEDGE] Project ownership error", projectError, { documentId });
 
       return NextResponse.json(
         {
@@ -456,10 +401,7 @@ export async function DELETE(
       );
     }
 
-    console.log(
-      "Ownership verified for user:",
-      user.id
-    );
+    logger.debug("[KNOWLEDGE] Ownership verified", { documentId });
 
     // ========================================
     // DELETE KNOWLEDGE CHUNKS
@@ -477,10 +419,7 @@ export async function DELETE(
         );
 
     if (chunksDeleteError) {
-      console.error(
-        "Knowledge chunks deletion error:",
-        chunksDeleteError
-      );
+      logger.error("[KNOWLEDGE] Knowledge chunks deletion error", chunksDeleteError, { documentId });
 
       return NextResponse.json(
         {
@@ -494,20 +433,13 @@ export async function DELETE(
       );
     }
 
-    console.log(
-      "Knowledge chunks deleted."
-    );
+    logger.debug("[KNOWLEDGE] Knowledge chunks deleted", { documentId });
 
     // ========================================
     // DELETE FILE FROM SUPABASE STORAGE
     // ========================================
 
     if (document.file_path) {
-      console.log(
-        "Deleting storage file:",
-        document.file_path
-      );
-
       const {
         error: storageError,
       } =
@@ -520,10 +452,7 @@ export async function DELETE(
           ]);
 
       if (storageError) {
-        console.error(
-          "Storage deletion error:",
-          storageError
-        );
+        logger.error("[KNOWLEDGE] Storage deletion error", storageError, { documentId });
 
         return NextResponse.json(
           {
@@ -537,9 +466,7 @@ export async function DELETE(
         );
       }
 
-      console.log(
-        "Storage file deleted."
-      );
+      logger.debug("[KNOWLEDGE] Storage file deleted", { documentId });
     }
 
     // ========================================
@@ -560,10 +487,7 @@ export async function DELETE(
         );
 
     if (deleteDocumentError) {
-      console.error(
-        "Document record deletion error:",
-        deleteDocumentError
-      );
+      logger.error("[KNOWLEDGE] Document record deletion error", deleteDocumentError, { documentId });
 
       return NextResponse.json(
         {
@@ -581,10 +505,7 @@ export async function DELETE(
     // SUCCESS
     // ========================================
 
-    console.log(
-      "Document deleted successfully:",
-      document.file_name
-    );
+    logger.debug("[KNOWLEDGE] Document deleted successfully", { documentId });
 
     return NextResponse.json(
       {
@@ -598,19 +519,7 @@ export async function DELETE(
       }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "DELETE KNOWLEDGE DOCUMENT API ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[KNOWLEDGE] Document DELETE error", error);
 
     return NextResponse.json(
       {

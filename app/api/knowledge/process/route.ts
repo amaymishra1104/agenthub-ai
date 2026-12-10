@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PDFParse } from "pdf-parse";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 function splitTextIntoChunks(
@@ -90,17 +91,7 @@ export async function POST(
   request: Request
 ) {
   try {
-    console.log(
-      "================================="
-    );
-
-    console.log(
-      "KNOWLEDGE PROCESS API CALLED"
-    );
-
-    console.log(
-      "================================="
-    );
+    logger.debug("[PROCESS] Knowledge process API called");
 
     // ========================================
     // CREATE SUPABASE CLIENT
@@ -120,10 +111,7 @@ export async function POST(
       await supabase.auth.getUser();
 
     if (authError) {
-      console.error(
-        "Authentication error:",
-        authError
-      );
+      logger.error("[PROCESS] Authentication error", authError);
 
       return NextResponse.json(
         {
@@ -147,11 +135,6 @@ export async function POST(
         }
       );
     }
-
-    console.log(
-      "Authenticated user:",
-      user.id
-    );
 
     // ========================================
     // READ REQUEST BODY
@@ -179,10 +162,7 @@ export async function POST(
       );
     }
 
-    console.log(
-      "Document ID:",
-      documentId
-    );
+    logger.debug("[PROCESS] Document requested", { documentId });
 
     // ========================================
     // GET DOCUMENT
@@ -206,10 +186,7 @@ export async function POST(
         .single();
 
     if (documentError) {
-      console.error(
-        "Document lookup error:",
-        documentError
-      );
+      logger.error("[PROCESS] Document lookup error", documentError, { documentId });
 
       return NextResponse.json(
         {
@@ -260,10 +237,7 @@ export async function POST(
       projectError ||
       !project
     ) {
-      console.error(
-        "Project ownership error:",
-        projectError
-      );
+      logger.error("[PROCESS] Project ownership error", projectError, { documentId });
 
       return NextResponse.json(
         {
@@ -280,11 +254,6 @@ export async function POST(
     // DOWNLOAD FILE FROM STORAGE
     // ========================================
 
-    console.log(
-      "Downloading file:",
-      document.file_path
-    );
-
     const {
       data: fileData,
       error: downloadError,
@@ -298,10 +267,7 @@ export async function POST(
         );
 
     if (downloadError) {
-      console.error(
-        "Storage download error:",
-        downloadError
-      );
+      logger.error("[PROCESS] Storage download error", downloadError, { documentId });
 
       return NextResponse.json(
         {
@@ -336,11 +302,7 @@ export async function POST(
         await fileData.arrayBuffer()
       );
 
-    console.log(
-      "File size:",
-      buffer.length,
-      "bytes"
-    );
+    logger.debug("[PROCESS] File downloaded", { documentId, bytes: buffer.length });
 
     // ========================================
     // EXTRACT TEXT
@@ -354,9 +316,7 @@ export async function POST(
     if (
       fileName.endsWith(".pdf")
     ) {
-      console.log(
-        "Extracting PDF text..."
-      );
+      logger.debug("[PROCESS] Extracting PDF text", { documentId });
 
       const parser =
         new PDFParse({
@@ -376,9 +336,7 @@ export async function POST(
       fileName.endsWith(".txt") ||
       fileName.endsWith(".md")
     ) {
-      console.log(
-        "Reading text/markdown file..."
-      );
+      logger.debug("[PROCESS] Reading text/markdown file", { documentId });
 
       extractedText =
         buffer.toString(
@@ -399,10 +357,7 @@ export async function POST(
     extractedText =
       extractedText.trim();
 
-    console.log(
-      "Extracted characters:",
-      extractedText.length
-    );
+    logger.debug("[PROCESS] Text extracted", { documentId, chars: extractedText.length });
 
     // ========================================
     // CHECK EXTRACTED TEXT
@@ -424,19 +379,12 @@ export async function POST(
     // SPLIT TEXT INTO CHUNKS
     // ========================================
 
-    console.log(
-      "Creating knowledge chunks..."
-    );
-
     const chunks =
       splitTextIntoChunks(
         extractedText
       );
 
-    console.log(
-      "Created chunks:",
-      chunks.length
-    );
+    logger.debug("[PROCESS] Chunks created", { documentId, count: chunks.length });
 
     if (chunks.length === 0) {
       return NextResponse.json(
@@ -468,10 +416,7 @@ export async function POST(
         );
 
     if (deleteError) {
-      console.error(
-        "Old chunks delete error:",
-        deleteError
-      );
+      logger.error("[PROCESS] Old chunks delete error", deleteError, { documentId });
 
       return NextResponse.json(
         {
@@ -526,10 +471,7 @@ export async function POST(
         .insert(rows);
 
     if (insertError) {
-      console.error(
-        "Chunk insert error:",
-        insertError
-      );
+      logger.error("[PROCESS] Chunk insert error", insertError, { documentId });
 
       return NextResponse.json(
         {
@@ -543,9 +485,7 @@ export async function POST(
       );
     }
 
-    console.log(
-      "Chunks saved successfully."
-    );
+    logger.debug("[PROCESS] Chunks saved successfully", { documentId, count: chunks.length });
 
     // ========================================
     // SUCCESS
@@ -572,19 +512,7 @@ export async function POST(
       }
     );
   } catch (error) {
-    console.error(
-      "================================="
-    );
-
-    console.error(
-      "KNOWLEDGE PROCESSING ERROR"
-    );
-
-    console.error(error);
-
-    console.error(
-      "================================="
-    );
+    logger.error("[PROCESS] Knowledge processing error", error);
 
     return NextResponse.json(
       {

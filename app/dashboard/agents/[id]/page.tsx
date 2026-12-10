@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import KnowledgeBase from "@/components/knowledge-base";
 import AgentChat from "@/components/agent-chat";
 import AgentConfiguration from "@/components/agent-configuration";
+import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 type AgentPageProps = {
@@ -61,7 +62,7 @@ export default async function AgentPage({
     .maybeSingle();
 
   if (promptError) {
-    console.error("Error fetching agent prompt:", promptError);
+    logger.error("Error fetching agent prompt", promptError, { projectId: project.id });
   }
 
   const defaultPrompt = `You are a helpful AI assistant.
@@ -237,7 +238,7 @@ Be professional, clear, and helpful.`;
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Start a conversation and verify your agent's behavior,
+              Start a conversation and verify your agent&apos;s behavior,
               instructions, and knowledge retrieval.
             </p>
           </div>
