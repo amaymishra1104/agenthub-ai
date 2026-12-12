@@ -516,6 +516,7 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("X-Sources")).toBeNull();
     const text = await response.text();
     expect(text).toContain("Hello! How can I help?");
     expect(text).not.toContain("Internal chain of thought");
@@ -594,5 +595,109 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
     expect(await response.json()).toEqual({
       error: "The AI model is temporarily unavailable.",
     });
+  });
+
+  it("sets X-Sources for retrieval hits and excludes documents from other projects", async () => {
+    const OTHER_PROJECT_ID = "66666666-6666-4666-8666-666666666666";
+    const SECOND_DOC_ID = "77777777-7777-4777-8777-777777777777";
+    const FOREIGN_DOC_ID = "88888888-8888-4888-8888-888888888888";
+
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: USER_ID } },
+      error: null,
+    });
+
+    const knowledgeDocsChain = makeQueryChain({
+      data: [
+        { id: DOCUMENT_ID, file_name: "returns-policy.pdf" },
+        { id: SECOND_DOC_ID, file_name: "shipping-guide.md" },
+      ],
+      error: null,
+    });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "projects") {
+        return makeQueryChain({ data: { id: AGENT_ID, name: "Bot" }, error: null });
+      }
+      if (table === "prompts") {
+        return makeQueryChain({ data: { content: "Be helpful." }, error: null });
+      }
+      if (table === "conversations") {
+        return makeQueryChain({
+          data: {
+            id: CONVERSATION_ID,
+            project_id: AGENT_ID,
+            title: "Chat",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+          error: null,
+        });
+      }
+      if (table === "messages") {
+        return makeQueryChain({ data: [], error: null });
+      }
+      if (table === "knowledge_documents") {
+        return knowledgeDocsChain;
+      }
+      return makeQueryChain({ data: null, error: null });
+    });
+
+    mockGenerateEmbedding.mockResolvedValue(new Array(384).fill(0.05));
+    mockRpc.mockResolvedValue({
+      data: [
+        {
+          id: "chunk-1",
+          document_id: DOCUMENT_ID,
+          project_id: AGENT_ID,
+          content: "Returns allowed within 30 days.",
+          similarity: 0.89,
+        },
+        {
+          id: "chunk-foreign",
+          document_id: FOREIGN_DOC_ID,
+          project_id: OTHER_PROJECT_ID,
+          content: "Secret document belonging to another project.",
+          similarity: 0.85,
+        },
+        {
+          id: "chunk-2",
+          document_id: SECOND_DOC_ID,
+          project_id: AGENT_ID,
+          content: "Shipping takes 2 business days.",
+          similarity: 0.72,
+        },
+      ],
+      error: null,
+    });
+
+    mockGroqCreate.mockResolvedValue({
+      async *[Symbol.asyncIterator]() {
+        yield { choices: [{ delta: { content: "30 days return policy." } }] };
+      },
+    });
+
+    const { POST: postChat } = await import("@/app/api/chat/route");
+    const response = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          conversationId: CONVERSATION_ID,
+          message: "What is your return and shipping policy?",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const rawSources = response.headers.get("X-Sources");
+    expect(rawSources).not.toBeNull();
+    const decoded = JSON.parse(decodeURIComponent(rawSources!));
+    expect(decoded).toEqual(["returns-policy.pdf", "shipping-guide.md"]);
+    expect(knowledgeDocsChain.eq).toHaveBeenCalledWith("project_id", AGENT_ID);
+    expect(knowledgeDocsChain.in).toHaveBeenCalledWith("id", [
+      DOCUMENT_ID,
+      SECOND_DOC_ID,
+    ]);
   });
 });

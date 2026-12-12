@@ -466,6 +466,26 @@ export default function AgentChat({
         throw new Error("The browser does not support response streaming.");
       }
 
+      let responseSources: string[] = [];
+      const rawSourcesHeader = response.headers.get("X-Sources");
+      if (rawSourcesHeader) {
+        try {
+          const parsedSources = JSON.parse(
+            decodeURIComponent(rawSourcesHeader)
+          );
+          if (Array.isArray(parsedSources)) {
+            responseSources = parsedSources
+              .filter(
+                (item): item is string =>
+                  typeof item === "string" && item.trim().length > 0
+              )
+              .slice(0, 5);
+          }
+        } catch {
+          // Ignore malformed X-Sources header.
+        }
+      }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
 
@@ -529,6 +549,8 @@ export default function AgentChat({
               id: "streaming-assistant",
               role: "assistant",
               content: assistantText,
+              sources:
+                responseSources.length > 0 ? responseSources : undefined,
             };
 
             setMessages((current) => {
@@ -542,7 +564,11 @@ export default function AgentChat({
 
           if (event.type === "complete") {
             if (isValidMessage(event.assistantMessage)) {
-              const finalAssistantMessage = event.assistantMessage;
+              const finalAssistantMessage: ChatMessage = {
+                ...event.assistantMessage,
+                sources:
+                  responseSources.length > 0 ? responseSources : undefined,
+              };
 
               setMessages((current) => {
                 let cleaned = current.filter(
@@ -601,7 +627,15 @@ export default function AgentChat({
                 (message) => message.id !== finalUserMessage.id
               );
 
-              return [...cleaned, finalUserMessage, event.assistantMessage];
+              return [
+                ...cleaned,
+                finalUserMessage,
+                {
+                  ...event.assistantMessage,
+                  sources:
+                    responseSources.length > 0 ? responseSources : undefined,
+                },
+              ];
             });
           }
         } catch {

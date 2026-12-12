@@ -402,6 +402,7 @@ export async function POST(
     let knowledgeContext = "";
     let hasRelevantKnowledge = false;
     let topSimilarity = 0;
+    let sourceTitles: string[] = [];
 
     if (smallTalk) {
       logger.debug("[RAG] Skipping retrieval for small talk", {
@@ -419,6 +420,57 @@ export async function POST(
         knowledgeContext = retrieval.knowledgeContext;
         hasRelevantKnowledge = retrieval.hasRelevantKnowledge;
         topSimilarity = retrieval.topSimilarity;
+
+        if (retrieval.hasRelevantKnowledge && retrieval.relevantMatches.length > 0) {
+          const orderedDocumentIds = Array.from(
+            new Set(
+              retrieval.relevantMatches
+                .filter(
+                  (match) =>
+                    typeof match.document_id === "string" &&
+                    (!match.project_id || match.project_id === project.id)
+                )
+                .map((match) => match.document_id as string)
+            )
+          ).slice(0, 5);
+
+          if (orderedDocumentIds.length > 0) {
+            const { data: sourceDocs, error: sourceDocsError } = await supabase
+              .from("knowledge_documents")
+              .select("id, file_name")
+              .in("id", orderedDocumentIds)
+              .eq("project_id", project.id);
+
+            if (sourceDocsError) {
+              logger.warn("[RAG] Could not resolve source document titles", {
+                agentId: project.id,
+              });
+            } else if (Array.isArray(sourceDocs)) {
+              const titleById = new Map<string, string>();
+              for (const doc of sourceDocs) {
+                if (
+                  typeof doc.id === "string" &&
+                  typeof doc.file_name === "string" &&
+                  doc.file_name.trim()
+                ) {
+                  titleById.set(doc.id, doc.file_name.trim());
+                }
+              }
+
+              const uniqueTitles = new Set<string>();
+              for (const docId of orderedDocumentIds) {
+                const title = titleById.get(docId);
+                if (title) {
+                  uniqueTitles.add(title);
+                }
+                if (uniqueTitles.size >= 5) {
+                  break;
+                }
+              }
+              sourceTitles = Array.from(uniqueTitles);
+            }
+          }
+        }
       } catch (knowledgeError) {
         logger.error("[RAG] Knowledge retrieval failed", knowledgeError);
 
@@ -725,23 +777,22 @@ export async function POST(
     // 16. RETURN STREAM
     // ========================================================
 
-    return new Response(
-      readableStream,
-      {
-        status: 200,
+    const responseHeaders: Record<string, string> = {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    };
 
-        headers: {
-          "Content-Type":
-            "application/x-ndjson; charset=utf-8",
+    if (!smallTalk && hasRelevantKnowledge && sourceTitles.length > 0) {
+      responseHeaders["X-Sources"] = encodeURIComponent(
+        JSON.stringify(sourceTitles)
+      );
+    }
 
-          "Cache-Control":
-            "no-cache, no-transform",
-
-          Connection:
-            "keep-alive",
-        },
-      }
-    );
+    return new Response(readableStream, {
+      status: 200,
+      headers: responseHeaders,
+    });
   } catch (error) {
     logger.error("[CHAT] Unhandled error", error);
 
