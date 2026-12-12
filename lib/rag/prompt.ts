@@ -10,6 +10,22 @@ export function buildBaseSystemPrompt(
   );
 }
 
+export function buildSmallTalkSystemPrompt(
+  configuredPrompt: string | null | undefined
+): string {
+  const base =
+    configuredPrompt?.trim() || "You are a helpful AI assistant.";
+
+  return (
+    base +
+    "\n\nSMALL-TALK INSTRUCTIONS:\n" +
+    "- Reply to greetings and small talk in one or two friendly, natural sentences.\n" +
+    "- Introduce yourself briefly according to the agent's role and ask how you can help.\n" +
+    "- Do not state product, policy, pricing, or company facts unless the user asks.\n" +
+    "- Never invent or hallucinate facts, names, policies, or details."
+  );
+}
+
 function sanitizeContextDelimiters(text: string): string {
   return text.replace(/<\/?retrieved_context>/gi, "[retrieved_context]");
 }

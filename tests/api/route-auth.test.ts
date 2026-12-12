@@ -534,6 +534,12 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
         ]),
       })
     );
+
+    const groqCall = mockGroqCreate.mock.calls.at(-1)?.[0];
+    const systemMessage = groqCall?.messages?.[0]?.content ?? "";
+    expect(systemMessage).toContain("SMALL-TALK INSTRUCTIONS:");
+    expect(systemMessage).toContain("ask how you can help");
+    expect(systemMessage).not.toContain("strictly rely on the provided context");
   });
 
   it("returns 503 with safe message when Groq returns 404 model_not_found", async () => {

@@ -13,7 +13,7 @@ import {
   GROQ_REASONING_EFFORT,
   GROQ_TEMPERATURE,
 } from "@/lib/rag/config";
-import { buildBaseSystemPrompt, buildRagSystemPrompt } from "@/lib/rag/prompt";
+import { buildRagSystemPrompt, buildSmallTalkSystemPrompt } from "@/lib/rag/prompt";
 import { retrieveKnowledgeForProject } from "@/lib/rag/retrieve";
 import { isSmallTalk } from "@/lib/rag/smalltalk";
 import { createClient } from "@/lib/supabase/server";
@@ -463,7 +463,7 @@ export async function POST(
     // ========================================================
 
     const ragSystemPrompt = smallTalk
-      ? buildBaseSystemPrompt(configuredPrompt)
+      ? buildSmallTalkSystemPrompt(configuredPrompt)
       : buildRagSystemPrompt({
           configuredPrompt,
           knowledgeContext,
