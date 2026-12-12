@@ -21,7 +21,7 @@ Versions match `package.json`:
 | Styling | Tailwind CSS / Radix UI | `^4` / `^1.6.7` | UI styling and primitives (`shadcn` `^4.17.0` dev tooling) |
 | Validation | Zod | `^4.6.7` | Request payload and UUID validation |
 | Database & Auth | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | `^0.12.4` / `^2.112.3` | Email/password Auth, PostgreSQL + `pgvector`, Storage |
-| LLM Inference | Groq SDK | `^1.5.0` | Streaming chat completions (`llama-3.1-8b-instant`) |
+| LLM Inference | Groq SDK | `^1.5.0` | Streaming chat completions (`openai/gpt-oss-20b`, configurable via `GROQ_MODEL`) |
 | Embeddings (Local) | `@huggingface/transformers` | `^4.3.2` | Local 384-dim ONNX embeddings (`Xenova/all-MiniLM-L6-v2`) |
 | Embeddings (Optional API) | `@huggingface/inference` | `^4.13.26` | Optional HuggingFace API fallback when `EMBEDDING_PROVIDER=hf` |
 | PDF Parsing | `pdf-parse` | `^2.4.5` | Server-side PDF text extraction |
@@ -51,14 +51,15 @@ All RAG constants live in [`lib/rag/config.ts`](lib/rag/config.ts):
    - Otherwise, embeds the user message (retrying once on transient failure) and calls `match_knowledge_chunks` (`MAX_MATCHES = 5`).
    - If the top primary similarity is below `FALLBACK_SIMILARITY = 0.60`, runs `expandQuery`, a **rule-based** keyword expander covering predefined e-commerce, medical, and support terms. If the query expands, a second embedding + `match_knowledge_chunks` query runs.
    - Results are deduplicated by chunk ID (keeping the highest similarity), sorted descending, filtered by `similarity >= 0.45` (`MIN_SIMILARITY = 0.45`), and capped at `5` chunks (`MAX_MATCHES`).
-5. **Prompt Assembly & Streaming** (`lib/rag/prompt.ts`, `POST /api/chat`): Retrieved chunks are wrapped in `<retrieved_context> ... </retrieved_context>` tags with instructions to treat retrieved text as untrusted reference data and to state when the knowledge base lacks an answer. Streams NDJSON tokens from Groq `llama-3.1-8b-instant` (`temperature: 0.2`, `max_tokens: 1000`) and persists messages to PostgreSQL.
+5. **Prompt Assembly & Streaming** (`lib/rag/prompt.ts`, `POST /api/chat`): Retrieved chunks are wrapped in `<retrieved_context> ... </retrieved_context>` tags with instructions to treat retrieved text as untrusted reference data and to state when the knowledge base lacks an answer. Streams visible `delta.content` NDJSON tokens from Groq (`openai/gpt-oss-20b` by default via `GROQ_MODEL`, `temperature: 0.2`, `max_tokens: 2000`, `reasoning_effort: "low"`) and persists only visible assistant messages to PostgreSQL.
 
 ## Data Model & Row Level Security
 
 Migrations are stored in `supabase/migrations/`:
 
-- [`supabase/migrations/20261212000001_baseline.sql`](supabase/migrations/20261212000001_baseline.sql): Reproduces the live Supabase schema (`pgcrypto` and `vector` extensions, 7 tables: `profiles`, `projects`, `prompts`, `conversations`, `messages`, `knowledge_documents`, `knowledge_chunks`, `btree` indexes, `ivfflat` cosine index `knowledge_chunks_embedding_idx` with `lists = '100'`, `match_knowledge_chunks`, `on_auth_user_created` / `handle_new_user()`, and the active live RLS + owner-only policies). Note: `handle_new_user()`'s body was reconstructed from the `profiles` schema because function bodies other than `match_knowledge_chunks` were not in the schema dump.
-- [`supabase/migrations/20261212000002_proposed_rls.sql`](supabase/migrations/20261212000002_proposed_rls.sql): **Proposed (not yet applied to the live database).** Adds owner-only policies that were absent in the live policy dump: `DELETE` on `messages`, `INSERT` on `profiles`, and `UPDATE` on `knowledge_documents`. Review before applying.
+- [`supabase/migrations/20261212000001_baseline.sql`](supabase/migrations/20261212000001_baseline.sql): Reproduces the live Supabase schema (`pgcrypto` and `vector` extensions, 7 tables: `profiles`, `projects`, `prompts`, `conversations`, `messages`, `knowledge_documents`, `knowledge_chunks`, `btree` indexes, `ivfflat` cosine index `knowledge_chunks_embedding_idx` with `lists = '100'`, `match_knowledge_chunks`, `on_auth_user_created` / `handle_new_user()`, and the active live RLS + owner-only policies).
+- [`supabase/migrations/20261212000002_storage_bucket_and_policies.sql`](supabase/migrations/20261212000002_storage_bucket_and_policies.sql): Creates the private `knowledge-base` storage bucket and folder-scoped policies on `storage.objects`.
+- [`supabase/migrations/20261212000003_messages_delete_policy_and_indexes.sql`](supabase/migrations/20261212000003_messages_delete_policy_and_indexes.sql): Adds the owner-only `DELETE` policy on `messages` and foreign-key `btree` indexes (applied to the live database).
 
 ## API Routes
 
@@ -89,6 +90,7 @@ See [`.env.example`](.env.example).
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Public / Client + Server | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Public / Client + Server | Supabase anon/publishable key |
 | `GROQ_API_KEY` | Yes | Server-only | Groq API key for LLM inference |
+| `GROQ_MODEL` | No | Server-only | Groq chat model override (defaults to `openai/gpt-oss-20b`) |
 | `EMBEDDING_PROVIDER` | No | Server-only | `local` (default, ONNX) or `hf` (HuggingFace Inference API) |
 | `EMBEDDING_DTYPE` | No | Server-only | Local ONNX quantization dtype (default `q8`) |
 | `HUGGINGFACE_API_KEY` | Only if `EMBEDDING_PROVIDER=hf` | Server-only | HuggingFace API key when using remote HF Inference API |

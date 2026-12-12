@@ -26,7 +26,7 @@ flowchart LR
 - `app/`: App Router pages (`/`, `/login`, `/signup`, `/dashboard`, `/dashboard/agents/[id]`, `/dashboard/agents/[id]/chat`), auth callback (`/auth/confirm`), and API routes (`app/api/**`).
 - `components/`: Client UI components (`AgentChat`, `AgentConfiguration`, `CreateAgentDialog`, `DeleteAgentButton`, `KnowledgeBase`, `UserMenu`).
 - `lib/rag/`: Pure, unit-tested RAG modules:
-  - `config.ts`: `CHUNK_SIZE = 1200`, `OVERLAP = 200`, `EMBEDDING_DIM = 384`, `MIN_SIMILARITY = 0.45`, `FALLBACK_SIMILARITY = 0.6`, `MAX_MATCHES = 5`, model names, default `q8` dtype.
+  - `config.ts`: `CHUNK_SIZE = 1200`, `OVERLAP = 200`, `EMBEDDING_DIM = 384`, `MIN_SIMILARITY = 0.45`, `FALLBACK_SIMILARITY = 0.6`, `MAX_MATCHES = 5`, `DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"` (configurable via `GROQ_MODEL`), `GROQ_MAX_TOKENS = 2000`, `GROQ_REASONING_EFFORT = "low"`, default `q8` dtype.
   - `chunk.ts`: `splitTextIntoChunks` with paragraph/sentence/space boundary awareness.
   - `expand.ts`: `expandQuery` rule-based synonym dictionary.
   - `smalltalk.ts`: `isSmallTalk` rule-based matcher skipping retrieval for greetings/small talk.

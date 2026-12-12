@@ -8,8 +8,9 @@ import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { CHAT_RATE_LIMIT, checkRateLimit } from "@/lib/rate-limit";
 import {
+  getGroqModel,
   GROQ_MAX_TOKENS,
-  GROQ_MODEL,
+  GROQ_REASONING_EFFORT,
   GROQ_TEMPERATURE,
 } from "@/lib/rag/config";
 import { buildBaseSystemPrompt, buildRagSystemPrompt } from "@/lib/rag/prompt";
@@ -18,6 +19,44 @@ import { isSmallTalk } from "@/lib/rag/smalltalk";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 import { chatRequestSchema } from "@/lib/validation";
+
+// ============================================================
+// ERROR HELPERS
+// ============================================================
+
+function isModelNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const record = error as {
+    status?: unknown;
+    code?: unknown;
+    message?: unknown;
+    error?: { code?: unknown; error?: { code?: unknown } };
+  };
+
+  if (record.status === 404) {
+    return true;
+  }
+
+  if (
+    record.code === "model_not_found" ||
+    record.error?.code === "model_not_found" ||
+    record.error?.error?.code === "model_not_found"
+  ) {
+    return true;
+  }
+
+  if (
+    typeof record.message === "string" &&
+    record.message.toLowerCase().includes("model_not_found")
+  ) {
+    return true;
+  }
+
+  return false;
+}
 
 // ============================================================
 // POST /api/chat
@@ -445,34 +484,44 @@ export async function POST(
     // 14. GROQ STREAM
     // ========================================================
 
+    const groqModel = getGroqModel();
+
     logger.debug("[AI] Starting Groq response generation", {
+      model: groqModel,
       hasRelevantKnowledge,
       topSimilarity,
     });
 
-    const stream =
-      await groq.chat.completions.create(
-        {
-          model: GROQ_MODEL,
+    let stream;
+    try {
+      stream = await groq.chat.completions.create({
+        model: groqModel,
+        messages: [
+          {
+            role: "system",
+            content: ragSystemPrompt,
+          },
+          ...historyForGroq,
+        ],
+        temperature: GROQ_TEMPERATURE,
+        max_tokens: GROQ_MAX_TOKENS,
+        reasoning_effort: GROQ_REASONING_EFFORT,
+        stream: true,
+      });
+    } catch (groqError) {
+      if (isModelNotFoundError(groqError)) {
+        logger.error("[AI] Groq model not found", undefined, {
+          model: groqModel,
+        });
 
-          messages: [
-            {
-              role: "system",
+        return NextResponse.json(
+          { error: "The AI model is temporarily unavailable." },
+          { status: 503 }
+        );
+      }
 
-              content:
-                ragSystemPrompt,
-            },
-
-            ...historyForGroq,
-          ],
-
-          temperature: GROQ_TEMPERATURE,
-
-          max_tokens: GROQ_MAX_TOKENS,
-
-          stream: true,
-        }
-      );
+      throw groqError;
+    }
 
     // ========================================================
     // 15. CREATE READABLE STREAM
@@ -518,7 +567,7 @@ export async function POST(
                   ?.delta
                   ?.content;
 
-              if (!content) {
+              if (typeof content !== "string" || !content) {
                 continue;
               }
 

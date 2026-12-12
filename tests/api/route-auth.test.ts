@@ -65,6 +65,7 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
     vi.clearAllMocks();
     resetRateLimits();
     process.env.GROQ_API_KEY = "dummy-groq-key";
+    delete process.env.GROQ_MODEL;
   });
 
   it("returns 401 across protected routes when signed out", async () => {
@@ -495,6 +496,9 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
 
     mockGroqCreate.mockResolvedValue({
       async *[Symbol.asyncIterator]() {
+        yield {
+          choices: [{ delta: { reasoning: "Internal chain of thought", content: null } }],
+        };
         yield { choices: [{ delta: { content: "Hello! How can I help?" } }] };
       },
     });
@@ -514,10 +518,14 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
     expect(response.status).toBe(200);
     const text = await response.text();
     expect(text).toContain("Hello! How can I help?");
+    expect(text).not.toContain("Internal chain of thought");
     expect(mockGenerateEmbedding).not.toHaveBeenCalled();
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockGroqCreate).toHaveBeenCalledWith(
       expect.objectContaining({
+        model: "openai/gpt-oss-20b",
+        max_tokens: 2000,
+        reasoning_effort: "low",
         messages: expect.arrayContaining([
           expect.objectContaining({
             role: "system",
@@ -526,5 +534,59 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
         ]),
       })
     );
+  });
+
+  it("returns 503 with safe message when Groq returns 404 model_not_found", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: USER_ID } },
+      error: null,
+    });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "projects") {
+        return makeQueryChain({ data: { id: AGENT_ID, name: "Bot" }, error: null });
+      }
+      if (table === "prompts") {
+        return makeQueryChain({ data: { content: "Be helpful." }, error: null });
+      }
+      if (table === "conversations") {
+        return makeQueryChain({
+          data: {
+            id: CONVERSATION_ID,
+            project_id: AGENT_ID,
+            title: "Chat",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+          error: null,
+        });
+      }
+      if (table === "messages") {
+        return makeQueryChain({ data: [], error: null });
+      }
+      return makeQueryChain({ data: null, error: null });
+    });
+
+    const notFoundError = Object.assign(new Error("Model not found"), {
+      status: 404,
+      error: { code: "model_not_found" },
+    });
+    mockGroqCreate.mockRejectedValueOnce(notFoundError);
+
+    const { POST: postChat } = await import("@/app/api/chat/route");
+    const response = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          conversationId: CONVERSATION_ID,
+          message: "Hello!",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "The AI model is temporarily unavailable.",
+    });
   });
 });
