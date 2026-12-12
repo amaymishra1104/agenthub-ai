@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
 
   serverExternalPackages: [
     "onnxruntime-node",
+    "sharp",
     "@huggingface/transformers",
     "pdf-parse",
     "pdfjs-dist"

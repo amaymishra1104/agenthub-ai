@@ -22,7 +22,8 @@ Versions match `package.json`:
 | Validation | Zod | `^4.6.7` | Request payload and UUID validation |
 | Database & Auth | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | `^0.12.4` / `^2.112.3` | Email/password Auth, PostgreSQL + `pgvector`, Storage |
 | LLM Inference | Groq SDK | `^1.5.0` | Streaming chat completions (`llama-3.1-8b-instant`) |
-| Embeddings | HuggingFace Inference | `^4.13.26` | 384-dim embeddings (`sentence-transformers/all-MiniLM-L6-v2`) |
+| Embeddings (Local) | `@huggingface/transformers` | `^4.3.2` | Local 384-dim ONNX embeddings (`Xenova/all-MiniLM-L6-v2`) |
+| Embeddings (Optional API) | `@huggingface/inference` | `^4.13.26` | Optional HuggingFace API fallback when `EMBEDDING_PROVIDER=hf` |
 | PDF Parsing | `pdf-parse` | `^2.4.5` | Server-side PDF text extraction |
 | Testing | Vitest | `^5.1.2` | Unit and mocked API route tests |
 
@@ -34,7 +35,7 @@ flowchart TD
     APP --> AUTH[Supabase Auth SSR Cookies]
     APP --> DB[(Supabase Postgres + pgvector)]
     APP --> STORAGE[(Supabase Storage: knowledge-base)]
-    APP --> HF[HuggingFace Inference API]
+    APP --> ONNX[Local ONNX Embeddings: Xenova/all-MiniLM-L6-v2]
     APP --> GROQ[Groq Chat Completions API]
 ```
 
@@ -44,9 +45,10 @@ All RAG constants live in [`lib/rag/config.ts`](lib/rag/config.ts):
 
 1. **Upload & Validation** (`POST /api/knowledge/upload`, `lib/upload-validation.ts`): Accepts `.pdf`, `.txt`, and `.md` up to `10 MB`. Verifies `%PDF-` magic bytes for PDFs and valid UTF-8 without binary/NUL content for `.txt`/`.md`, then stores the file in the `knowledge-base` bucket and records it in `knowledge_documents`.
 2. **Text Extraction & Chunking** (`POST /api/knowledge/process`, `lib/rag/chunk.ts`): Extracts text (`pdf-parse` for PDF, UTF-8 decoding for `.txt`/`.md`), caps extracted text at `500,000` characters, and splits into `1,200`-character chunks (`CHUNK_SIZE = 1200`) with `200`-character overlap (`OVERLAP = 200`), preferring paragraph, sentence, or space boundaries and capping at `500` chunks per document.
-3. **Embedding Generation** (`POST /api/knowledge/embed`, `lib/embeddings.ts`): Sequentially embeds each chunk using `sentence-transformers/all-MiniLM-L6-v2` (`EMBEDDING_DIM = 384`) and stores the vector in `knowledge_chunks`.
-4. **Retrieval & Rule-Based Query Expansion** (`POST /api/chat`, `lib/rag/retrieve.ts`, `lib/rag/expand.ts`):
-   - Embeds the user message and calls `match_knowledge_chunks` (`MAX_MATCHES = 5`).
+3. **Embedding Generation** (`POST /api/knowledge/embed`, `lib/embeddings.ts`): Sequentially embeds each chunk (`EMBEDDING_DIM = 384`) and stores the vector in `knowledge_chunks`. By default (`EMBEDDING_PROVIDER=local`), embeddings run locally with `all-MiniLM-L6-v2` (`Xenova/all-MiniLM-L6-v2`, quantized `q8` dtype by default via `EMBEDDING_DTYPE`) through ONNX (`@huggingface/transformers`), cached under `/tmp` (or OS temp dir on Windows) and preloaded in the background on Node server startup via `instrumentation.ts`. An optional `EMBEDDING_PROVIDER=hf` mode uses the HuggingFace Inference API (`HUGGINGFACE_API_KEY`).
+4. **Retrieval & Rule-Based Query Expansion** (`POST /api/chat`, `lib/rag/retrieve.ts`, `lib/rag/expand.ts`, `lib/rag/smalltalk.ts`):
+   - Pure greetings and small talk (`hi`, `hello`, `hey`, `heyy`, `thanks`, `ok`, `bye`, `who are you`, `what can you do`) are matched by `isSmallTalk` and skip retrieval, answering directly via Groq with the agent's system prompt.
+   - Otherwise, embeds the user message (retrying once on transient failure) and calls `match_knowledge_chunks` (`MAX_MATCHES = 5`).
    - If the top primary similarity is below `FALLBACK_SIMILARITY = 0.60`, runs `expandQuery`, a **rule-based** keyword expander covering predefined e-commerce, medical, and support terms. If the query expands, a second embedding + `match_knowledge_chunks` query runs.
    - Results are deduplicated by chunk ID (keeping the highest similarity), sorted descending, filtered by `similarity >= 0.45` (`MIN_SIMILARITY = 0.45`), and capped at `5` chunks (`MAX_MATCHES`).
 5. **Prompt Assembly & Streaming** (`lib/rag/prompt.ts`, `POST /api/chat`): Retrieved chunks are wrapped in `<retrieved_context> ... </retrieved_context>` tags with instructions to treat retrieved text as untrusted reference data and to state when the knowledge base lacks an answer. Streams NDJSON tokens from Groq `llama-3.1-8b-instant` (`temperature: 0.2`, `max_tokens: 1000`) and persists messages to PostgreSQL.
@@ -87,7 +89,9 @@ See [`.env.example`](.env.example).
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Public / Client + Server | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Public / Client + Server | Supabase anon/publishable key |
 | `GROQ_API_KEY` | Yes | Server-only | Groq API key for LLM inference |
-| `HUGGINGFACE_API_KEY` | Yes | Server-only | HuggingFace API key for embeddings |
+| `EMBEDDING_PROVIDER` | No | Server-only | `local` (default, ONNX) or `hf` (HuggingFace Inference API) |
+| `EMBEDDING_DTYPE` | No | Server-only | Local ONNX quantization dtype (default `q8`) |
+| `HUGGINGFACE_API_KEY` | Only if `EMBEDDING_PROVIDER=hf` | Server-only | HuggingFace API key when using remote HF Inference API |
 | `NEXT_PUBLIC_AUTH_REDIRECT_TO` | No | Public / Client | Overrides the signup confirmation redirect URL (defaults to Render URL) |
 
 ## Local Setup
@@ -116,6 +120,10 @@ See [`.env.example`](.env.example).
    npm test
    npm run build
    ```
+7. Optional local embedding sanity check (downloads/loads the ONNX model locally; not run in CI):
+   ```bash
+   npx tsx scripts/check-embedding.ts
+   ```
 
 ## Security
 
@@ -134,5 +142,7 @@ Implemented controls in the current codebase:
 - **Owner-only chat:** Only the signed-in owner of an agent can chat with it via the dashboard. There is no embeddable public widget or unauthenticated customer chat API.
 - **Rule-based query expansion:** `expandQuery` in `lib/rag/expand.ts` relies on a fixed dictionary of keywords rather than semantic or LLM-based query rewriting.
 - **Sequential chunk embedding:** `POST /api/knowledge/embed` embeds and verifies chunks one by one in a loop, so documents with many chunks can approach the 60s route timeout (`maxDuration = 60`) or trigger HuggingFace API rate limits.
-- **External & free-tier latency:** Free-tier Render instances incur cold-start delays after inactivity, and HuggingFace Inference API requests add network/model-loading latency on both document embedding and chat queries.
+- **First-request cold-start model load:** After a cold start, if background preloading in `instrumentation.ts` has not completed yet, the first request that requires embedding waits for `Xenova/all-MiniLM-L6-v2` to download/load into `/tmp`.
+- **Memory usage on small instances:** Running `onnxruntime-node` and the quantized ONNX model in-process adds resident memory overhead, which can be constrained on small free-tier containers; embedding calls are serialized one text at a time to bound peak memory.
+- **External & free-tier latency:** Free-tier Render instances incur cold-start spin-up delays after inactivity (and if `EMBEDDING_PROVIDER=hf` is enabled, external HuggingFace API calls add network/cold-start latency).
 - **Client-side agent creation & redirect fallback:** `CreateAgentDialog` inserts into `projects` and `prompts` directly via the browser Supabase client (protected by RLS), and `app/auth/confirm/route.ts` redirects to the hardcoded Render domain.

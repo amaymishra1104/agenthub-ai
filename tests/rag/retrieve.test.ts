@@ -52,6 +52,7 @@ describe("RAG retrieval helpers", () => {
       projectId: "00000000-0000-4000-8000-000000000001",
       query: "What is your refund policy?",
       embed,
+      retryDelayMs: 0,
     });
 
     expect(embed).toHaveBeenCalledTimes(2);
@@ -59,5 +60,40 @@ describe("RAG retrieval helpers", () => {
     expect(result.hasRelevantKnowledge).toBe(true);
     expect(result.topSimilarity).toBe(0.79);
     expect(result.knowledgeContext).toContain("Return policy: 14 days.");
+  });
+
+  it("retries embedding once on transient failure and throws if retry also fails", async () => {
+    const vector = new Array(EMBEDDING_DIM).fill(0.1);
+    const transientEmbed = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Transient error"))
+      .mockResolvedValueOnce(vector);
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ id: "p1", content: "Policy text", similarity: 0.85 }],
+      error: null,
+    });
+
+    const recovered = await retrieveKnowledgeForProject({
+      supabase: { rpc },
+      projectId: "00000000-0000-4000-8000-000000000001",
+      query: "What is your policy?",
+      embed: transientEmbed,
+      retryDelayMs: 0,
+    });
+
+    expect(transientEmbed).toHaveBeenCalledTimes(2);
+    expect(recovered.hasRelevantKnowledge).toBe(true);
+
+    const failingEmbed = vi.fn().mockRejectedValue(new Error("Persistent failure"));
+    await expect(
+      retrieveKnowledgeForProject({
+        supabase: { rpc },
+        projectId: "00000000-0000-4000-8000-000000000001",
+        query: "What is your policy?",
+        embed: failingEmbed,
+        retryDelayMs: 0,
+      })
+    ).rejects.toThrow("Persistent failure");
+    expect(failingEmbed).toHaveBeenCalledTimes(2);
   });
 });

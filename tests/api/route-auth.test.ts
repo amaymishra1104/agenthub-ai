@@ -55,6 +55,8 @@ function makeQueryChain(result: { data: unknown; error: unknown }) {
   chain.delete = vi.fn(returnSelf);
   chain.single = vi.fn(async () => result);
   chain.maybeSingle = vi.fn(async () => result);
+  chain.then = (resolve: (val: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve);
   return chain;
 }
 
@@ -63,7 +65,6 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
     vi.clearAllMocks();
     resetRateLimits();
     process.env.GROQ_API_KEY = "dummy-groq-key";
-    process.env.HUGGINGFACE_API_KEY = "dummy-hf-key";
   });
 
   it("returns 401 across protected routes when signed out", async () => {
@@ -404,5 +405,126 @@ describe("API route auth, ownership, validation, and rate limiting", () => {
     );
     expect(rateLimited.status).toBe(429);
     expect(Number(rateLimited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+
+  it("returns 503 with friendly message when embedding fails after retry", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: USER_ID } },
+      error: null,
+    });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "projects") {
+        return makeQueryChain({ data: { id: AGENT_ID, name: "Bot" }, error: null });
+      }
+      if (table === "prompts") {
+        return makeQueryChain({ data: { content: "Be helpful." }, error: null });
+      }
+      if (table === "conversations") {
+        return makeQueryChain({
+          data: {
+            id: CONVERSATION_ID,
+            project_id: AGENT_ID,
+            title: "Chat",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+          error: null,
+        });
+      }
+      if (table === "messages") {
+        return makeQueryChain({ data: [], error: null });
+      }
+      return makeQueryChain({ data: null, error: null });
+    });
+
+    mockGenerateEmbedding.mockRejectedValue(new Error("ONNX failure"));
+
+    const { POST: postChat } = await import("@/app/api/chat/route");
+    const response = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          conversationId: CONVERSATION_ID,
+          message: "What is your return policy?",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(503);
+    const body = await response.json();
+    expect(body).toEqual({
+      error:
+        "The knowledge search is temporarily unavailable. Please try again in a moment.",
+    });
+    expect(mockGenerateEmbedding).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips retrieval for pure small talk and still streams response using system prompt", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: USER_ID } },
+      error: null,
+    });
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "projects") {
+        return makeQueryChain({ data: { id: AGENT_ID, name: "Bot" }, error: null });
+      }
+      if (table === "prompts") {
+        return makeQueryChain({
+          data: { content: "You are Acme Assistant." },
+          error: null,
+        });
+      }
+      if (table === "conversations") {
+        return makeQueryChain({
+          data: {
+            id: CONVERSATION_ID,
+            project_id: AGENT_ID,
+            title: "Chat",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+          },
+          error: null,
+        });
+      }
+      if (table === "messages") {
+        return makeQueryChain({ data: [], error: null });
+      }
+      return makeQueryChain({ data: null, error: null });
+    });
+
+    mockGroqCreate.mockResolvedValue({
+      async *[Symbol.asyncIterator]() {
+        yield { choices: [{ delta: { content: "Hello! How can I help?" } }] };
+      },
+    });
+
+    const { POST: postChat } = await import("@/app/api/chat/route");
+    const response = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          conversationId: CONVERSATION_ID,
+          message: "Hello!",
+        }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain("Hello! How can I help?");
+    expect(mockGenerateEmbedding).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockGroqCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messages: expect.arrayContaining([
+          expect.objectContaining({
+            role: "system",
+            content: expect.stringContaining("You are Acme Assistant."),
+          }),
+        ]),
+      })
+    );
   });
 });

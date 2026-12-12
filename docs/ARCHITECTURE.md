@@ -4,7 +4,7 @@ This document describes the implemented architecture of `agenthub-ai` based on t
 
 ## 1. Overview & Tenancy Model
 
-AgentHub is a multi-user Next.js 16 App Router application using Supabase (Auth, PostgreSQL, `pgvector`, Storage), HuggingFace Inference, and Groq.
+AgentHub is a multi-user Next.js 16 App Router application using Supabase (Auth, PostgreSQL, `pgvector`, Storage), local ONNX embeddings (`@huggingface/transformers`), and Groq.
 
 - **Tenancy model:** Isolation is **per user** (`projects.user_id` referencing `profiles.id` -> `auth.users.id`). There are no organizations, teams, or RBAC roles.
 - **Chat access model:** Only the authenticated owner of an agent can create conversations and send chat messages via `/dashboard/agents/[id]` or `/dashboard/agents/[id]/chat`. There is no public widget or anonymous chat API.
@@ -17,7 +17,7 @@ flowchart LR
     NextApp -->|Session Refresh| Proxy[proxy.ts]
     NextApp -->|Auth & Queries| Supabase[(Supabase Auth + Postgres/pgvector)]
     NextApp -->|File Blobs| Storage[(Supabase Storage: knowledge-base)]
-    NextApp -->|384-dim Embeddings| HF[HuggingFace Inference API]
+    NextApp -->|384-dim Embeddings| ONNX[Local ONNX: Xenova/all-MiniLM-L6-v2]
     NextApp -->|Streaming Completions| Groq[Groq API]
 ```
 
@@ -26,12 +26,14 @@ flowchart LR
 - `app/`: App Router pages (`/`, `/login`, `/signup`, `/dashboard`, `/dashboard/agents/[id]`, `/dashboard/agents/[id]/chat`), auth callback (`/auth/confirm`), and API routes (`app/api/**`).
 - `components/`: Client UI components (`AgentChat`, `AgentConfiguration`, `CreateAgentDialog`, `DeleteAgentButton`, `KnowledgeBase`, `UserMenu`).
 - `lib/rag/`: Pure, unit-tested RAG modules:
-  - `config.ts`: `CHUNK_SIZE = 1200`, `OVERLAP = 200`, `EMBEDDING_DIM = 384`, `MIN_SIMILARITY = 0.45`, `FALLBACK_SIMILARITY = 0.6`, `MAX_MATCHES = 5`, model names.
+  - `config.ts`: `CHUNK_SIZE = 1200`, `OVERLAP = 200`, `EMBEDDING_DIM = 384`, `MIN_SIMILARITY = 0.45`, `FALLBACK_SIMILARITY = 0.6`, `MAX_MATCHES = 5`, model names, default `q8` dtype.
   - `chunk.ts`: `splitTextIntoChunks` with paragraph/sentence/space boundary awareness.
   - `expand.ts`: `expandQuery` rule-based synonym dictionary.
-  - `retrieve.ts`: `getTopSimilarity`, `mergeKnowledgeMatches`, `filterRelevantMatches`, `formatKnowledgeContext`, `retrieveKnowledgeForProject`.
+  - `smalltalk.ts`: `isSmallTalk` rule-based matcher skipping retrieval for greetings/small talk.
+  - `retrieve.ts`: `embedWithRetry`, `getTopSimilarity`, `mergeKnowledgeMatches`, `filterRelevantMatches`, `formatKnowledgeContext`, `retrieveKnowledgeForProject`.
   - `prompt.ts`: `buildBaseSystemPrompt` and `buildRagSystemPrompt` with `<retrieved_context>` delimiter wrapping and anti-injection rules.
-- `lib/embeddings.ts`: HuggingFace `InferenceClient` wrapper enforcing 384 dimensions.
+- `lib/embeddings.ts`: Singleton local `@huggingface/transformers` ONNX pipeline (`Xenova/all-MiniLM-L6-v2`, `pooling: "mean"`, `normalize: true`, quantized `q8` by default, cached under `/tmp`, serialized one text at a time) with optional `EMBEDDING_PROVIDER=hf` API mode.
+- `instrumentation.ts`: Starts background `preloadEmbeddingModel()` on Node server startup without blocking or throwing.
 - `lib/rate-limit.ts`: Per-process in-memory sliding-window rate limiter keyed by user ID.
 - `lib/upload-validation.ts`: Extension, size (`10 MB`), `%PDF-` magic-byte, and UTF-8 non-binary content validators, plus text (`500,000` chars) and chunk (`500`) caps.
 - `lib/validation.ts`: Zod schemas for UUIDs, chat payloads (`message` <= `4,000` chars), agent settings, document IDs, and search queries.
@@ -47,7 +49,7 @@ sequenceDiagram
     participant API as POST /api/chat
     participant RL as In-Memory Rate Limiter
     participant DB as Supabase Postgres
-    participant HF as HuggingFace API
+    participant ONNX as Local ONNX Embeddings
     participant Groq as Groq API
 
     Client->>API: POST {agentId, conversationId, message}
@@ -56,13 +58,17 @@ sequenceDiagram
     API->>API: Zod validate UUIDs & message (<= 4000 chars)
     API->>DB: Verify project ownership & conversation
     API->>DB: Load prompt & message history; insert user message
-    API->>HF: Embed query (384-dim)
-    API->>DB: RPC match_knowledge_chunks (top 5)
-    alt topSimilarity < 0.60 and expandQuery changes query
-        API->>HF: Embed rule-expanded query
+    alt isSmallTalk(message)
+        API->>API: Skip retrieval, use buildBaseSystemPrompt
+    else Knowledge query
+        API->>ONNX: Embed query (384-dim, 1 retry on failure)
         API->>DB: RPC match_knowledge_chunks (top 5)
+        alt topSimilarity < 0.60 and expandQuery changes query
+            API->>ONNX: Embed rule-expanded query
+            API->>DB: RPC match_knowledge_chunks (top 5)
+        end
+        API->>API: Merge, filter >= 0.45, top 5, wrap in <retrieved_context>
     end
-    API->>API: Merge, filter >= 0.45, top 5, wrap in <retrieved_context>
     API->>Groq: chat.completions.create (stream: true)
     Groq-->>API: Token deltas
     API-->>Client: NDJSON stream (user_message, chunk*, complete)
@@ -98,3 +104,4 @@ The live database schema is captured across three migrations in `supabase/migrat
 - **Owner-only chat:** Only the signed-in agent owner can chat via the dashboard; no public widget or unauthenticated chat endpoint exists.
 - **Per-instance rate limiting:** In-memory sliding windows in `lib/rate-limit.ts` reset on restart and are not shared across multiple instances.
 - **Rule-based query expansion & sequential embeddings:** Query expansion uses a fixed keyword dictionary (`lib/rag/expand.ts`), and `/api/knowledge/embed` embeds chunks sequentially inside a 60s route timeout.
+- **Cold-start model load & instance memory:** After a cold start, the first request before `instrumentation.ts` preloading completes waits for `Xenova/all-MiniLM-L6-v2` to load into `/tmp`, and `onnxruntime-node` adds resident memory overhead on small instances.

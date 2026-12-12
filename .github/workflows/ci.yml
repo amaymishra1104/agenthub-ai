@@ -37,5 +37,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: dummy-publishable-key
           GROQ_API_KEY: dummy-groq-key
-          HUGGINGFACE_API_KEY: dummy-huggingface-key
         run: npm run build

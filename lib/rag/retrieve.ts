@@ -109,20 +109,43 @@ export function formatKnowledgeContext(
     .join("\n\n--------------------\n\n");
 }
 
+export const EMBEDDING_RETRY_DELAY_MS = 200;
+
+export async function embedWithRetry(
+  embed: (text: string) => Promise<number[]>,
+  text: string,
+  delayMs = EMBEDDING_RETRY_DELAY_MS
+): Promise<number[]> {
+  try {
+    return await embed(text);
+  } catch (firstError) {
+    logger.warn("[RAG] Embedding failed, retrying once", {
+      message: firstError instanceof Error ? firstError.message : "Unknown error",
+    });
+
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+
+    return embed(text);
+  }
+}
+
 export async function retrieveKnowledgeForProject(params: {
   supabase: RpcClient;
   projectId: string;
   query: string;
   embed: (text: string) => Promise<number[]>;
+  retryDelayMs?: number;
 }): Promise<RetrievalResult> {
-  const { supabase, projectId, query, embed } = params;
+  const { supabase, projectId, query, embed, retryDelayMs } = params;
 
   logger.debug("[RAG] Starting knowledge retrieval", {
     agentId: projectId,
     queryLength: query.length,
   });
 
-  const primaryEmbedding = await embed(query);
+  const primaryEmbedding = await embedWithRetry(embed, query, retryDelayMs);
 
   if (primaryEmbedding.length !== EMBEDDING_DIM) {
     throw new Error(
@@ -162,7 +185,11 @@ export async function retrieveKnowledgeForProject(params: {
     if (expandedQuery !== query) {
       logger.debug("[RAG] Primary result is weak; running expanded query");
 
-      const expandedEmbedding = await embed(expandedQuery);
+      const expandedEmbedding = await embedWithRetry(
+        embed,
+        expandedQuery,
+        retryDelayMs
+      );
 
       if (expandedEmbedding.length !== EMBEDDING_DIM) {
         throw new Error(

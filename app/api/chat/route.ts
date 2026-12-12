@@ -12,8 +12,9 @@ import {
   GROQ_MODEL,
   GROQ_TEMPERATURE,
 } from "@/lib/rag/config";
-import { buildRagSystemPrompt } from "@/lib/rag/prompt";
+import { buildBaseSystemPrompt, buildRagSystemPrompt } from "@/lib/rag/prompt";
 import { retrieveKnowledgeForProject } from "@/lib/rag/retrieve";
+import { isSmallTalk } from "@/lib/rag/smalltalk";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 import { chatRequestSchema } from "@/lib/validation";
@@ -355,34 +356,41 @@ export async function POST(
     }
 
     // ========================================================
-    // 10. RAG RETRIEVAL
+    // 10. RAG RETRIEVAL (SKIPPED FOR PURE SMALL TALK)
     // ========================================================
 
+    const smallTalk = isSmallTalk(trimmedMessage);
     let knowledgeContext = "";
     let hasRelevantKnowledge = false;
     let topSimilarity = 0;
 
-    try {
-      const retrieval = await retrieveKnowledgeForProject({
-        supabase,
-        projectId: project.id,
-        query: trimmedMessage,
-        embed: generateEmbedding,
+    if (smallTalk) {
+      logger.debug("[RAG] Skipping retrieval for small talk", {
+        agentId: project.id,
       });
+    } else {
+      try {
+        const retrieval = await retrieveKnowledgeForProject({
+          supabase,
+          projectId: project.id,
+          query: trimmedMessage,
+          embed: generateEmbedding,
+        });
 
-      knowledgeContext = retrieval.knowledgeContext;
-      hasRelevantKnowledge = retrieval.hasRelevantKnowledge;
-      topSimilarity = retrieval.topSimilarity;
-    } catch (knowledgeError) {
-      logger.error("[RAG] Knowledge retrieval failed", knowledgeError);
+        knowledgeContext = retrieval.knowledgeContext;
+        hasRelevantKnowledge = retrieval.hasRelevantKnowledge;
+        topSimilarity = retrieval.topSimilarity;
+      } catch (knowledgeError) {
+        logger.error("[RAG] Knowledge retrieval failed", knowledgeError);
 
-      return NextResponse.json(
-        {
-          error:
-            "I could not search the agent's knowledge base right now. Please try again.",
-        },
-        { status: 503 }
-      );
+        return NextResponse.json(
+          {
+            error:
+              "The knowledge search is temporarily unavailable. Please try again in a moment.",
+          },
+          { status: 503 }
+        );
+      }
     }
 
     // ========================================================
@@ -415,11 +423,13 @@ export async function POST(
     // 12. RAG SYSTEM PROMPT
     // ========================================================
 
-    const ragSystemPrompt = buildRagSystemPrompt({
-      configuredPrompt,
-      knowledgeContext,
-      hasRelevantKnowledge,
-    });
+    const ragSystemPrompt = smallTalk
+      ? buildBaseSystemPrompt(configuredPrompt)
+      : buildRagSystemPrompt({
+          configuredPrompt,
+          knowledgeContext,
+          hasRelevantKnowledge,
+        });
 
     // ========================================================
     // 13. ADD CURRENT MESSAGE
