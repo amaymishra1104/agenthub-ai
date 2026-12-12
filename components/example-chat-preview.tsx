@@ -160,9 +160,11 @@ export function ExampleChatPreview({
       </div>
 
       {/* Footer input bar mock */}
-      <div className="flex items-center justify-between border-t border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
         <span>Answers grounded in uploaded knowledge</span>
-        <span className="font-mono">Top 5 · &ge; 0.45</span>
+        <span className="shrink-0 whitespace-nowrap font-mono">
+          Top 5 · &ge; 0.45
+        </span>
       </div>
     </div>
   );

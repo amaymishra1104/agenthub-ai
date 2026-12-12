@@ -766,7 +766,7 @@ export default function AgentChat({
             size="sm"
             disabled={creatingConversation}
             onClick={handleNewChat}
-            className="min-h-10 px-3 text-xs md:hidden"
+            className="min-h-11 px-3 text-xs md:hidden"
           >
             New chat
           </Button>
@@ -852,7 +852,7 @@ export default function AgentChat({
               variant="outline"
               size="sm"
               onClick={scrollToLatest}
-              className="pointer-events-auto min-h-10 gap-1.5 rounded-full border-border bg-card px-4 text-xs shadow-md"
+              className="pointer-events-auto min-h-11 gap-1.5 rounded-full border-border bg-card px-4 text-xs shadow-md"
             >
               <ArrowDown size={14} strokeWidth={1.75} />
               <span>Jump to latest</span>

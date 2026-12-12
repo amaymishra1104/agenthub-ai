@@ -119,7 +119,7 @@ export function DashboardAgentsView({ agents }: DashboardAgentsViewProps) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem asChild className="min-h-10 cursor-pointer">
+                    <DropdownMenuItem asChild className="min-h-11 cursor-pointer">
                       <Link href={`/dashboard/agents/${agent.id}`}>
                         <Settings size={15} strokeWidth={1.75} />
                         <span>Configure</span>
@@ -129,7 +129,7 @@ export function DashboardAgentsView({ agents }: DashboardAgentsViewProps) {
                     <DropdownMenuItem
                       variant="destructive"
                       onSelect={() => setDeleteTarget(agent)}
-                      className="min-h-10 cursor-pointer"
+                      className="min-h-11 cursor-pointer"
                     >
                       <Trash2 size={15} strokeWidth={1.75} />
                       <span>Delete</span>

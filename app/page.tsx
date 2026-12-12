@@ -63,16 +63,22 @@ export default async function LandingPage() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <BrandMark href="/" />
 
-          <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-3">
-            <ThemeToggle className="min-h-11 min-w-11" />
+          <nav aria-label="Primary" className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <ThemeToggle className="min-h-11 min-w-11 shrink-0" />
             <Link
               href="/login"
-              className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:text-foreground"
+              className="hidden min-h-11 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground transition hover:text-foreground sm:inline-flex"
             >
               Log in
             </Link>
-            <Button asChild className="min-h-11 px-4 text-sm">
-              <Link href="/signup">Create your first agent</Link>
+            <Button
+              asChild
+              className="min-h-11 shrink-0 whitespace-nowrap px-3.5 text-sm sm:px-4"
+            >
+              <Link href="/signup">
+                <span className="sm:hidden">Get started</span>
+                <span className="hidden sm:inline">Create your first agent</span>
+              </Link>
             </Button>
           </nav>
         </div>

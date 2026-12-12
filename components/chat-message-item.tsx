@@ -73,7 +73,7 @@ export function ChatMessageItem({
               size="icon"
               onClick={handleCopy}
               aria-label="Copy response"
-              className="h-9 w-9 text-muted-foreground opacity-80 transition hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+              className="h-11 w-11 text-muted-foreground opacity-80 transition hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
             >
               {copied ? (
                 <Check size={15} strokeWidth={1.75} className="text-primary" />

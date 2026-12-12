@@ -199,7 +199,7 @@ export default function LoginPage() {
           Don&apos;t have an account?{" "}
           <Link
             href="/signup"
-            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+            className="whitespace-nowrap font-medium text-foreground underline underline-offset-4 hover:text-primary"
           >
             Create an account
           </Link>

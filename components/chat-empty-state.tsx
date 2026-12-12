@@ -46,9 +46,9 @@ export function ChatEmptyState({
             type="button"
             disabled={disabled}
             onClick={() => onSelectSuggestion(suggestion)}
-            className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-left text-sm font-medium text-foreground transition hover:border-ring hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-left text-sm font-medium text-foreground transition hover:border-ring hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span className="max-w-[260px] truncate">{suggestion}</span>
+            <span className="truncate">{suggestion}</span>
             <ArrowUpRight
               size={14}
               strokeWidth={1.75}

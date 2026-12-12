@@ -43,7 +43,7 @@ export function BrandMark({ href = "/", className }: BrandMarkProps) {
   }
 
   return (
-    <Link href={href} className="inline-flex items-center rounded-md">
+    <Link href={href} className="inline-flex min-h-11 items-center rounded-md">
       {content}
     </Link>
   );

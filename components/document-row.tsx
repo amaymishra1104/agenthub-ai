@@ -116,7 +116,7 @@ export function DocumentRow({
               size="sm"
               disabled={isBusy}
               onClick={() => onProcess(document.id)}
-              className="min-h-10 gap-1.5 px-3 text-xs"
+              className="min-h-11 gap-1.5 px-3 text-xs"
             >
               {rowError && !isProcessing && (
                 <RefreshCw size={13} strokeWidth={1.75} />
@@ -137,7 +137,7 @@ export function DocumentRow({
               size="sm"
               disabled={isBusy}
               onClick={() => onEmbed(document.id)}
-              className="min-h-10 gap-1.5 px-3 text-xs"
+              className="min-h-11 gap-1.5 px-3 text-xs"
             >
               {rowError && !isEmbedding && (
                 <RefreshCw size={13} strokeWidth={1.75} />
@@ -159,7 +159,7 @@ export function DocumentRow({
             disabled={isBusy}
             onClick={() => onDeleteRequest(document)}
             aria-label={`Delete ${document.file_name}`}
-            className="min-h-10 gap-1.5 border-destructive/30 px-3 text-xs text-destructive hover:border-destructive/50 hover:bg-destructive/10"
+            className="min-h-11 gap-1.5 border-destructive/30 px-3 text-xs text-destructive hover:border-destructive/50 hover:bg-destructive/10"
           >
             <Trash2 size={14} strokeWidth={1.75} />
             <span>{isDeleting ? "Deleting..." : "Delete"}</span>

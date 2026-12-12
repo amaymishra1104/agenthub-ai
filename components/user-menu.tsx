@@ -111,7 +111,7 @@ export default function UserMenu({ email }: UserMenuProps) {
             event.preventDefault();
             void handleLogout();
           }}
-          className="min-h-10 cursor-pointer"
+          className="min-h-11 cursor-pointer"
         >
           {loggingOut ? (
             <Loader2 size={15} strokeWidth={1.75} className="animate-spin" />

@@ -99,17 +99,17 @@ Be professional, clear, and helpful.`;
 
       {/* Tabs: Knowledge & Instructions */}
       <Tabs defaultValue="knowledge" className="space-y-6">
-        <TabsList className="h-11 w-full justify-start sm:w-fit">
+        <TabsList className="h-auto w-full justify-start p-1 sm:w-fit">
           <TabsTrigger
             value="knowledge"
-            className="min-h-9 gap-2 px-4 text-sm"
+            className="min-h-11 gap-2 px-4 text-sm"
           >
             <BookOpen size={15} strokeWidth={1.75} />
             <span>Knowledge</span>
           </TabsTrigger>
           <TabsTrigger
             value="instructions"
-            className="min-h-9 gap-2 px-4 text-sm"
+            className="min-h-11 gap-2 px-4 text-sm"
           >
             <SlidersHorizontal size={15} strokeWidth={1.75} />
             <span>Instructions</span>

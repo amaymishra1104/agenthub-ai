@@ -18,7 +18,8 @@ Versions match `package.json`:
 | Runtime | Node.js | `26.x` (`.nvmrc`) | Server runtime |
 | Framework | Next.js (App Router) | `^16.5.1` | SSR pages, proxy session helper, API route handlers |
 | UI Library | React / React DOM | `19.2.8` | Interactive client components |
-| Styling | Tailwind CSS / Radix UI | `^4` / `^1.6.7` | UI styling and primitives (`shadcn` `^4.17.0` dev tooling) |
+| Styling & UI | Tailwind CSS / Radix UI / Lucide | `^4` / `^1.6.7` / `^1.31.0` | UI tokens, accessible primitives (`shadcn` `^4.17.0` dev tooling), icons |
+| Markdown Rendering | `react-markdown`, `remark-gfm`, `rehype-sanitize` | `^10.1.0` / `^4.0.1` / `^6.0.0` | Sanitized GFM assistant message rendering (no raw HTML) |
 | Validation | Zod | `^4.6.7` | Request payload and UUID validation |
 | Database & Auth | Supabase (`@supabase/ssr`, `@supabase/supabase-js`) | `^0.12.4` / `^2.112.3` | Email/password Auth, PostgreSQL + `pgvector`, Storage |
 | LLM Inference | Groq SDK | `^1.5.0` | Streaming chat completions (`openai/gpt-oss-20b`, configurable via `GROQ_MODEL`) |
@@ -26,6 +27,8 @@ Versions match `package.json`:
 | Embeddings (Optional API) | `@huggingface/inference` | `^4.13.26` | Optional HuggingFace API fallback when `EMBEDDING_PROVIDER=hf` |
 | PDF Parsing | `pdf-parse` | `^2.4.5` | Server-side PDF text extraction |
 | Testing | Vitest | `^5.1.2` | Unit and mocked API route tests |
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for codebase structure and [`docs/DESIGN.md`](docs/DESIGN.md) for the UI design system, colour tokens, and typography.
 
 ## Architecture
 
@@ -47,11 +50,11 @@ All RAG constants live in [`lib/rag/config.ts`](lib/rag/config.ts):
 2. **Text Extraction & Chunking** (`POST /api/knowledge/process`, `lib/rag/chunk.ts`): Extracts text (`pdf-parse` for PDF, UTF-8 decoding for `.txt`/`.md`), caps extracted text at `500,000` characters, and splits into `1,200`-character chunks (`CHUNK_SIZE = 1200`) with `200`-character overlap (`OVERLAP = 200`), preferring paragraph, sentence, or space boundaries and capping at `500` chunks per document.
 3. **Embedding Generation** (`POST /api/knowledge/embed`, `lib/embeddings.ts`): Sequentially embeds each chunk (`EMBEDDING_DIM = 384`) and stores the vector in `knowledge_chunks`. By default (`EMBEDDING_PROVIDER=local`), embeddings run locally with `all-MiniLM-L6-v2` (`Xenova/all-MiniLM-L6-v2`, quantized `q8` dtype by default via `EMBEDDING_DTYPE`) through ONNX (`@huggingface/transformers`), cached under `/tmp` (or OS temp dir on Windows) and preloaded in the background on Node server startup via `instrumentation.ts`. An optional `EMBEDDING_PROVIDER=hf` mode uses the HuggingFace Inference API (`HUGGINGFACE_API_KEY`).
 4. **Retrieval & Rule-Based Query Expansion** (`POST /api/chat`, `lib/rag/retrieve.ts`, `lib/rag/expand.ts`, `lib/rag/smalltalk.ts`):
-   - Pure greetings and small talk (`hi`, `hello`, `hey`, `heyy`, `thanks`, `ok`, `bye`, `who are you`, `what can you do`) are matched by `isSmallTalk` and skip retrieval, answering directly via Groq with the agent's system prompt.
+   - Pure greetings and small talk (`hi`, `hello`, `hey`, `heyy`, `thanks`, `ok`, `bye`, `who are you`, `what can you do`) are matched by `isSmallTalk`, skip retrieval, and use `buildSmallTalkSystemPrompt` so the model introduces itself briefly without falling back to unrequested knowledge-base facts.
    - Otherwise, embeds the user message (retrying once on transient failure) and calls `match_knowledge_chunks` (`MAX_MATCHES = 5`).
    - If the top primary similarity is below `FALLBACK_SIMILARITY = 0.60`, runs `expandQuery`, a **rule-based** keyword expander covering predefined e-commerce, medical, and support terms. If the query expands, a second embedding + `match_knowledge_chunks` query runs.
    - Results are deduplicated by chunk ID (keeping the highest similarity), sorted descending, filtered by `similarity >= 0.45` (`MIN_SIMILARITY = 0.45`), and capped at `5` chunks (`MAX_MATCHES`).
-5. **Prompt Assembly & Streaming** (`lib/rag/prompt.ts`, `POST /api/chat`): Retrieved chunks are wrapped in `<retrieved_context> ... </retrieved_context>` tags with instructions to treat retrieved text as untrusted reference data and to state when the knowledge base lacks an answer. Streams visible `delta.content` NDJSON tokens from Groq (`openai/gpt-oss-20b` by default via `GROQ_MODEL`, `temperature: 0.2`, `max_tokens: 2000`, `reasoning_effort: "low"`) and persists only visible assistant messages to PostgreSQL.
+5. **Prompt Assembly, Citations & Streaming** (`lib/rag/prompt.ts`, `POST /api/chat`): Retrieved chunks are wrapped in `<retrieved_context> ... </retrieved_context>` tags with instructions to treat retrieved text as untrusted reference data and to state when the knowledge base lacks an answer. When retrieval finds matching chunks from the user's own documents, up to `5` unique document titles are set in the `X-Sources` response header (URL-encoded JSON) before streaming starts; this header is omitted for small talk or when no relevant chunks match. Streams visible `delta.content` NDJSON tokens from Groq (`openai/gpt-oss-20b` by default via `GROQ_MODEL`, `temperature: 0.2`, `max_tokens: 2000`, `reasoning_effort: "low"`), renders them via sanitized GFM Markdown (`react-markdown` + `remark-gfm` + `rehype-sanitize`), shows `Source: <title>` citation chips for live answers, and persists only visible assistant messages to PostgreSQL.
 
 ## Data Model & Row Level Security
 
@@ -140,6 +143,8 @@ Implemented controls in the current codebase:
 
 ## Limitations
 
+- **Live-only source citations:** Document citation chips (`X-Sources`) are returned on live streamed replies and are not stored in the `messages` table (no schema migration is used), so historical messages loaded from `/api/chat/messages` do not display source chips.
+- **No conversation deletion:** Conversations can be created and selected inside `/dashboard/agents/[id]/chat`, and individual uploaded documents and entire agents can be deleted, but there is no standalone delete-conversation endpoint.
 - **Per-instance in-memory rate limiting:** `lib/rate-limit.ts` stores request timestamps in process memory; limits are not shared across multiple server instances and reset on server restarts.
 - **Owner-only chat:** Only the signed-in owner of an agent can chat with it via the dashboard. There is no embeddable public widget or unauthenticated customer chat API.
 - **Rule-based query expansion:** `expandQuery` in `lib/rag/expand.ts` relies on a fixed dictionary of keywords rather than semantic or LLM-based query rewriting.
