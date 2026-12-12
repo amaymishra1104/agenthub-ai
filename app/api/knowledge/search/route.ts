@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { logger } from "@/lib/logger";
+import { EMBEDDING_DIM, MAX_MATCHES } from "@/lib/rag/config";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 
@@ -114,10 +115,10 @@ export async function POST(request: Request) {
       );
 
     if (
-      queryEmbedding.length !== 384
+      queryEmbedding.length !== EMBEDDING_DIM
     ) {
       throw new Error(
-        `Expected 384 dimensions but received ${queryEmbedding.length}.`
+        `Expected ${EMBEDDING_DIM} dimensions but received ${queryEmbedding.length}.`
       );
     }
 
@@ -137,7 +138,7 @@ export async function POST(request: Request) {
         match_project_id:
           projectId,
 
-        match_count: 5,
+        match_count: MAX_MATCHES,
       }
     );
 

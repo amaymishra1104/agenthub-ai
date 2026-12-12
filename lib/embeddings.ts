@@ -1,7 +1,6 @@
 import { InferenceClient } from "@huggingface/inference";
 import { logger } from "@/lib/logger";
-
-const MODEL = "sentence-transformers/all-MiniLM-L6-v2";
+import { EMBEDDING_DIM, EMBEDDING_MODEL } from "@/lib/rag/config";
 
 let client: InferenceClient | null = null;
 
@@ -37,7 +36,7 @@ export async function generateEmbedding(
   logger.debug("[Embeddings] Generating embedding using Hugging Face");
 
   const output = await hf.featureExtraction({
-    model: MODEL,
+    model: EMBEDDING_MODEL,
     inputs: text.trim(),
   });
 
@@ -61,9 +60,9 @@ export async function generateEmbedding(
 
   logger.debug("[Embeddings] Generated dimensions", { dimensions: embedding.length });
 
-  if (embedding.length !== 384) {
+  if (embedding.length !== EMBEDDING_DIM) {
     throw new Error(
-      `Invalid embedding dimension. Expected 384, received ${embedding.length}.`
+      `Invalid embedding dimension. Expected ${EMBEDDING_DIM}, received ${embedding.length}.`
     );
   }
 

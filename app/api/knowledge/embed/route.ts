@@ -4,6 +4,7 @@ export const maxDuration = 60;
 import { NextResponse } from "next/server";
 
 import { logger } from "@/lib/logger";
+import { EMBEDDING_DIM } from "@/lib/rag/config";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
 
@@ -201,9 +202,9 @@ export async function POST(request: Request) {
       // Validate dimension
       // --------------------------------------
 
-      if (embedding.length !== 384) {
+      if (embedding.length !== EMBEDDING_DIM) {
         throw new Error(
-          `Expected 384 dimensions but received ${embedding.length}.`
+          `Expected ${EMBEDDING_DIM} dimensions but received ${embedding.length}.`
         );
       }
 
