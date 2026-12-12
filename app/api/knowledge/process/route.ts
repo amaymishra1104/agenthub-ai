@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { PDFParse } from "pdf-parse";
 import { logger } from "@/lib/logger";
 import { splitTextIntoChunks } from "@/lib/rag/chunk";
+import { checkRateLimit, KNOWLEDGE_RATE_LIMIT } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+import {
+  MAX_CHUNKS_PER_DOCUMENT,
+  MAX_EXTRACTED_CHARS,
+  validateFileContent,
+} from "@/lib/upload-validation";
+import { documentIdBodySchema } from "@/lib/validation";
 
 export async function POST(
   request: Request
@@ -32,8 +39,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            authError.message,
+          error: "Authentication failed.",
         },
         {
           status: 401,
@@ -54,30 +60,57 @@ export async function POST(
     }
 
     // ========================================
-    // READ REQUEST BODY
+    // RATE LIMIT
     // ========================================
 
-    const body =
-      await request.json();
+    const rateLimitResult = checkRateLimit(
+      `knowledge:process:${user.id}`,
+      KNOWLEDGE_RATE_LIMIT
+    );
 
-    const documentId =
-      body.documentId;
+    if (!rateLimitResult.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many document processing requests. Please try again later.",
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimitResult.retryAfterSeconds),
+          },
+        }
+      );
+    }
 
-    if (
-      typeof documentId !==
-        "string" ||
-      !documentId
-    ) {
+    // ========================================
+    // READ & VALIDATE REQUEST BODY
+    // ========================================
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
+
+    const parsedBody = documentIdBodySchema.safeParse(rawBody);
+    if (!parsedBody.success) {
       return NextResponse.json(
         {
           error:
-            "documentId is required.",
+            parsedBody.error.issues[0]?.message ||
+            "A valid documentId is required.",
         },
         {
           status: 400,
         }
       );
     }
+
+    const { documentId } = parsedBody.data;
 
     logger.debug("[PROCESS] Document requested", { documentId });
 
@@ -107,9 +140,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to find the document: " +
-            documentError.message,
+          error: "Unable to find the document.",
         },
         {
           status: 404,
@@ -188,9 +219,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to download the document: " +
-            downloadError.message,
+          error: "Unable to download the document.",
         },
         {
           status: 500,
@@ -233,6 +262,14 @@ export async function POST(
     if (
       fileName.endsWith(".pdf")
     ) {
+      const pdfCheck = validateFileContent(".pdf", buffer);
+      if (!pdfCheck.valid) {
+        return NextResponse.json(
+          { error: pdfCheck.error },
+          { status: 400 }
+        );
+      }
+
       logger.debug("[PROCESS] Extracting PDF text", { documentId });
 
       const parser =
@@ -253,6 +290,15 @@ export async function POST(
       fileName.endsWith(".txt") ||
       fileName.endsWith(".md")
     ) {
+      const textExt = fileName.endsWith(".md") ? ".md" : ".txt";
+      const textCheck = validateFileContent(textExt, buffer);
+      if (!textCheck.valid) {
+        return NextResponse.json(
+          { error: textCheck.error },
+          { status: 400 }
+        );
+      }
+
       logger.debug("[PROCESS] Reading text/markdown file", { documentId });
 
       extractedText =
@@ -277,7 +323,7 @@ export async function POST(
     logger.debug("[PROCESS] Text extracted", { documentId, chars: extractedText.length });
 
     // ========================================
-    // CHECK EXTRACTED TEXT
+    // CHECK EXTRACTED TEXT & BOUNDS
     // ========================================
 
     if (!extractedText) {
@@ -285,6 +331,17 @@ export async function POST(
         {
           error:
             "No readable text was found in the document.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (extractedText.length > MAX_EXTRACTED_CHARS) {
+      return NextResponse.json(
+        {
+          error: `Document text exceeds the maximum allowed length (${MAX_EXTRACTED_CHARS.toLocaleString()} characters).`,
         },
         {
           status: 400,
@@ -315,6 +372,17 @@ export async function POST(
       );
     }
 
+    if (chunks.length > MAX_CHUNKS_PER_DOCUMENT) {
+      return NextResponse.json(
+        {
+          error: `Document exceeds the maximum allowed chunk count (${MAX_CHUNKS_PER_DOCUMENT}).`,
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
     // ========================================
     // DELETE EXISTING CHUNKS
     // ========================================
@@ -337,9 +405,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to clear previous document chunks: " +
-            deleteError.message,
+          error: "Unable to clear previous document chunks.",
         },
         {
           status: 500,
@@ -392,9 +458,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to save document chunks: " +
-            insertError.message,
+          error: "Unable to save document chunks.",
         },
         {
           status: 500,
@@ -433,10 +497,7 @@ export async function POST(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected document processing error.",
+        error: "Unexpected document processing error.",
       },
       {
         status: 500,

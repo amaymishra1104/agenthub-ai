@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { uuidSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
   try {
@@ -8,9 +9,13 @@ export async function GET(request: Request) {
 
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
 
-    if (!user) {
+    if (authError || !user) {
+      if (authError) {
+        logger.error("History auth error", authError);
+      }
       return NextResponse.json(
         {
           error: "You must be logged in.",
@@ -21,17 +26,18 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
 
-    const agentId =
-      url.searchParams.get("agentId");
+    const parsedAgentId = uuidSchema.safeParse(url.searchParams.get("agentId"));
 
-    if (!agentId) {
+    if (!parsedAgentId.success) {
       return NextResponse.json(
         {
-          error: "Agent ID is required.",
+          error: "A valid Agent ID is required.",
         },
         { status: 400 }
       );
     }
+
+    const agentId = parsedAgentId.data;
 
     // ------------------------------------------
     // Verify agent ownership
@@ -79,9 +85,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to load conversations: " +
-            conversationsError.message,
+          error: "Unable to load conversations.",
         },
         { status: 500 }
       );
@@ -99,10 +103,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to load conversations.",
+        error: "Unable to load conversations.",
       },
       { status: 500 }
     );

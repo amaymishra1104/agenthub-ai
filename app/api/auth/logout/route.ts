@@ -17,7 +17,7 @@ export async function POST() {
       return NextResponse.json(
         {
           success: false,
-          error: error.message,
+          error: "Unable to log out.",
         },
         {
           status: 500,
@@ -43,10 +43,7 @@ export async function POST() {
     return NextResponse.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected logout error.",
+        error: "Unexpected logout error.",
       },
       {
         status: 500,

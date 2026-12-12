@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 
 import { logger } from "@/lib/logger";
+import { CHAT_RATE_LIMIT, checkRateLimit } from "@/lib/rate-limit";
 import {
   GROQ_MAX_TOKENS,
   GROQ_MODEL,
@@ -15,6 +16,7 @@ import { buildRagSystemPrompt } from "@/lib/rag/prompt";
 import { retrieveKnowledgeForProject } from "@/lib/rag/retrieve";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
+import { chatRequestSchema } from "@/lib/validation";
 
 // ============================================================
 // POST /api/chat
@@ -88,51 +90,59 @@ export async function POST(
     }
 
     // ========================================================
-    // 4. REQUEST BODY
+    // 3b. RATE LIMITING
     // ========================================================
 
-    const body =
-      await request.json();
+    const rateLimitResult = checkRateLimit(
+      `chat:${user.id}`,
+      CHAT_RATE_LIMIT
+    );
 
-    const agentId =
-      body.agentId;
+    if (!rateLimitResult.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many chat requests. Please wait before trying again.",
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimitResult.retryAfterSeconds),
+          },
+        }
+      );
+    }
 
-    const message =
-      body.message;
+    // ========================================================
+    // 4. REQUEST BODY VALIDATION
+    // ========================================================
 
-    const requestedConversationId =
-      body.conversationId;
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
 
-    if (
-      typeof agentId !==
-        "string" ||
-      !agentId.trim()
-    ) {
+    const parsedBody = chatRequestSchema.safeParse(rawBody);
+
+    if (!parsedBody.success) {
       return NextResponse.json(
         {
           error:
-            "Agent ID is required.",
+            parsedBody.error.issues[0]?.message || "Invalid chat request.",
         },
         { status: 400 }
       );
     }
 
-    if (
-      typeof message !==
-        "string" ||
-      !message.trim()
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Message is required.",
-        },
-        { status: 400 }
-      );
-    }
-
-    const trimmedMessage =
-      message.trim();
+    const {
+      agentId,
+      message: trimmedMessage,
+      conversationId: requestedConversationId,
+    } = parsedBody.data;
 
     // ========================================================
     // 5. VERIFY AGENT OWNERSHIP
@@ -208,20 +218,6 @@ export async function POST(
     // ========================================================
     // 7. VERIFY CONVERSATION
     // ========================================================
-
-    if (
-      typeof requestedConversationId !==
-        "string" ||
-      !requestedConversationId
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Conversation ID is required. Please create a new chat first.",
-        },
-        { status: 400 }
-      );
-    }
 
     const {
       data: conversation,
@@ -595,9 +591,13 @@ export async function POST(
             if (
               assistantMessageInsertError
             ) {
+              logger.error(
+                "[CHAT] Failed to save assistant message",
+                assistantMessageInsertError,
+                { conversationId }
+              );
               throw new Error(
-                "The AI response was generated but could not be saved: " +
-                  assistantMessageInsertError.message
+                "Unable to save the generated response."
               );
             }
 
@@ -652,11 +652,7 @@ export async function POST(
                   type:
                     "error",
 
-                  error:
-                    error instanceof
-                    Error
-                      ? error.message
-                      : "Streaming failed.",
+                  error: "Streaming failed. Please try again.",
                 }) + "\n"
               )
             );
@@ -692,11 +688,7 @@ export async function POST(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof
-          Error
-            ? error.message
-            : "Something went wrong while generating the response.",
+        error: "Something went wrong while generating the response.",
       },
       { status: 500 }
     );

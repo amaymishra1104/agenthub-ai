@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
+import { checkRateLimit, KNOWLEDGE_RATE_LIMIT } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+import {
+  validateFileContent,
+  validateUploadMetadata,
+} from "@/lib/upload-validation";
+import { uuidSchema } from "@/lib/validation";
 
 export async function POST(
   request: Request
@@ -30,8 +36,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            authError.message,
+          error: "Authentication failed.",
         },
         { status: 401 }
       );
@@ -48,16 +53,46 @@ export async function POST(
     }
 
     // ----------------------------------------
+    // Rate limit
+    // ----------------------------------------
+
+    const rateLimitResult = checkRateLimit(
+      `knowledge:upload:${user.id}`,
+      KNOWLEDGE_RATE_LIMIT
+    );
+
+    if (!rateLimitResult.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many upload requests. Please try again later.",
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimitResult.retryAfterSeconds),
+          },
+        }
+      );
+    }
+
+    // ----------------------------------------
     // Read multipart form data
     // ----------------------------------------
 
-    const formData =
-      await request.formData();
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid multipart form data." },
+        { status: 400 }
+      );
+    }
 
     const file =
       formData.get("file");
 
-    const agentId =
+    const rawAgentId =
       formData.get("agentId");
 
     // ----------------------------------------
@@ -78,65 +113,30 @@ export async function POST(
     // Validate agent ID
     // ----------------------------------------
 
-    if (
-      typeof agentId !==
-        "string" ||
-      !agentId
-    ) {
+    const parsedAgentId = uuidSchema.safeParse(rawAgentId);
+    if (!parsedAgentId.success) {
       return NextResponse.json(
         {
           error:
-            "Agent ID is required.",
+            "A valid Agent ID is required.",
         },
         { status: 400 }
       );
     }
+
+    const agentId = parsedAgentId.data;
 
     logger.debug("[UPLOAD] File upload requested", { agentId, size: file.size });
 
     // ----------------------------------------
-    // Validate file size
+    // Validate file metadata (extension & size)
     // ----------------------------------------
 
-    const maxSize =
-      10 * 1024 * 1024;
-
-    if (file.size > maxSize) {
+    const metadataCheck = validateUploadMetadata(file.name, file.size);
+    if (!metadataCheck.valid) {
       return NextResponse.json(
         {
-          error:
-            "File size must be 10 MB or smaller.",
-        },
-        { status: 400 }
-      );
-    }
-
-    // ----------------------------------------
-    // Validate file extension
-    // ----------------------------------------
-
-    const fileName =
-      file.name.toLowerCase();
-
-    const allowedExtensions = [
-      ".pdf",
-      ".txt",
-      ".md",
-    ];
-
-    const isAllowed =
-      allowedExtensions.some(
-        (extension) =>
-          fileName.endsWith(
-            extension
-          )
-      );
-
-    if (!isAllowed) {
-      return NextResponse.json(
-        {
-          error:
-            "Only PDF, TXT, and Markdown files are supported.",
+          error: metadataCheck.error,
         },
         { status: 400 }
       );
@@ -180,13 +180,27 @@ export async function POST(
     }
 
     // ----------------------------------------
-    // Convert file to buffer
+    // Convert file to buffer & verify contents
     // ----------------------------------------
 
     const fileBuffer =
       Buffer.from(
         await file.arrayBuffer()
       );
+
+    const contentCheck = validateFileContent(
+      metadataCheck.extension,
+      fileBuffer
+    );
+
+    if (!contentCheck.valid) {
+      return NextResponse.json(
+        {
+          error: contentCheck.error,
+        },
+        { status: 400 }
+      );
+    }
 
     // ----------------------------------------
     // Create unique storage path
@@ -228,9 +242,7 @@ export async function POST(
 
       return NextResponse.json(
         {
-          error:
-            "Failed to upload file: " +
-            uploadError.message,
+          error: "Failed to upload file.",
         },
         { status: 500 }
       );
@@ -286,8 +298,7 @@ export async function POST(
       return NextResponse.json(
         {
           error:
-            "File uploaded but database record could not be created: " +
-            documentError.message,
+            "File uploaded but database record could not be created.",
         },
         { status: 500 }
       );
@@ -314,10 +325,7 @@ export async function POST(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected upload error.",
+        error: "Unexpected upload error.",
       },
       {
         status: 500,

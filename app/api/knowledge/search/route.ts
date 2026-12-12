@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { EMBEDDING_DIM, MAX_MATCHES } from "@/lib/rag/config";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
+import { knowledgeSearchSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
   try {
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error: authError.message,
+          error: "Authentication failed.",
         },
         { status: 401 }
       );
@@ -48,34 +49,28 @@ export async function POST(request: Request) {
     // REQUEST BODY
     // ========================================
 
-    const body = await request.json();
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
 
-    const projectId = body.projectId;
-    const query = body.query;
-
-    if (
-      typeof projectId !== "string" ||
-      !projectId
-    ) {
+    const parsedBody = knowledgeSearchSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
       return NextResponse.json(
         {
-          error: "projectId is required.",
+          error:
+            parsedBody.error.issues[0]?.message || "Invalid search request.",
         },
         { status: 400 }
       );
     }
 
-    if (
-      typeof query !== "string" ||
-      !query.trim()
-    ) {
-      return NextResponse.json(
-        {
-          error: "query is required.",
-        },
-        { status: 400 }
-      );
-    }
+    const { projectId, query } = parsedBody.data;
 
     logger.debug("[SEARCH] Query received", { projectId, queryLength: query.length });
 
@@ -145,9 +140,7 @@ export async function POST(request: Request) {
     if (searchError) {
       logger.error("[SEARCH] Vector search error", searchError, { projectId });
 
-      throw new Error(
-        `Vector search failed: ${searchError.message}`
-      );
+      throw new Error("Vector search failed.");
     }
 
     // ========================================
@@ -183,10 +176,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected knowledge search error.",
+        error: "Unexpected knowledge search error.",
       },
       { status: 500 }
     );

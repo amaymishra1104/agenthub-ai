@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { agentConfigSchema, uuidSchema } from "@/lib/validation";
 
 type RouteContext = {
   params: Promise<{
@@ -18,6 +19,14 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
+
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { error: "Invalid agent ID." },
+        { status: 400 }
+      );
+    }
 
     const supabase = await createClient();
 
@@ -109,10 +118,7 @@ export async function GET(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected server error.",
+        error: "Unexpected server error.",
       },
       {
         status: 500,
@@ -132,49 +138,37 @@ export async function PATCH(
   try {
     const { id } = await context.params;
 
-    const body = await request.json();
-
-    const name =
-      typeof body.name === "string"
-        ? body.name.trim()
-        : "";
-
-    const description =
-      typeof body.description === "string"
-        ? body.description.trim()
-        : "";
-
-    const prompt =
-      typeof body.prompt === "string"
-        ? body.prompt.trim()
-        : "";
-
-    // ========================================================
-    // VALIDATION
-    // ========================================================
-
-    if (!name) {
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) {
       return NextResponse.json(
-        {
-          error: "Agent name is required.",
-        },
-        {
-          status: 400,
-        }
+        { error: "Invalid agent ID." },
+        { status: 400 }
       );
     }
 
-    if (!prompt) {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
+
+    const parsedBody = agentConfigSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
       return NextResponse.json(
         {
           error:
-            "System instructions are required.",
+            parsedBody.error.issues[0]?.message ||
+            "Invalid agent configuration.",
         },
-        {
-          status: 400,
-        }
+        { status: 400 }
       );
     }
+
+    const { name, description, prompt } = parsedBody.data;
 
     const supabase = await createClient();
 
@@ -251,9 +245,7 @@ export async function PATCH(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to update agent: " +
-            updateProjectError.message,
+          error: "Unable to update agent.",
         },
         {
           status: 500,
@@ -309,7 +301,8 @@ export async function PATCH(
         .eq(
           "id",
           existingPrompt.id
-        );
+        )
+        .eq("project_id", id);
 
       if (updatePromptError) {
         logger.error("Prompt update error", updatePromptError, { agentId: id });
@@ -317,8 +310,7 @@ export async function PATCH(
         return NextResponse.json(
           {
             error:
-              "Agent was updated, but system instructions could not be saved: " +
-              updatePromptError.message,
+              "Agent was updated, but system instructions could not be saved.",
           },
           {
             status: 500,
@@ -347,8 +339,7 @@ export async function PATCH(
         return NextResponse.json(
           {
             error:
-              "Agent was updated, but system instructions could not be created: " +
-              insertPromptError.message,
+              "Agent was updated, but system instructions could not be created.",
           },
           {
             status: 500,
@@ -372,10 +363,7 @@ export async function PATCH(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected server error.",
+        error: "Unexpected server error.",
       },
       {
         status: 500,
@@ -394,6 +382,14 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
+
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) {
+      return NextResponse.json(
+        { error: "Invalid agent ID." },
+        { status: 400 }
+      );
+    }
 
     logger.debug("DELETE /api/agents/[id] called", { agentId: id });
 
@@ -491,9 +487,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to prepare agent deletion: " +
-            conversationsFetchError.message,
+          error: "Unable to prepare agent deletion.",
         },
         {
           status: 500,
@@ -533,9 +527,7 @@ export async function DELETE(
 
         return NextResponse.json(
           {
-            error:
-              "Unable to delete agent messages: " +
-              messagesDeleteError.message,
+            error: "Unable to delete agent messages.",
           },
           {
             status: 500,
@@ -567,9 +559,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to delete agent conversations: " +
-            conversationsDeleteError.message,
+          error: "Unable to delete agent conversations.",
         },
         {
           status: 500,
@@ -603,9 +593,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to prepare knowledge-base deletion: " +
-            documentsFetchError.message,
+          error: "Unable to prepare knowledge-base deletion.",
         },
         {
           status: 500,
@@ -651,9 +639,7 @@ export async function DELETE(
 
         return NextResponse.json(
           {
-            error:
-              "Unable to delete knowledge chunks: " +
-              chunksDeleteError.message,
+            error: "Unable to delete knowledge chunks.",
           },
           {
             status: 500,
@@ -687,9 +673,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to delete knowledge documents: " +
-            documentsDeleteError.message,
+          error: "Unable to delete knowledge documents.",
         },
         {
           status: 500,
@@ -719,9 +703,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to delete agent instructions: " +
-            promptsDeleteError.message,
+          error: "Unable to delete agent instructions.",
         },
         {
           status: 500,
@@ -756,9 +738,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to delete agent: " +
-            projectDeleteError.message,
+          error: "Unable to delete agent.",
         },
         {
           status: 500,
@@ -790,10 +770,7 @@ export async function DELETE(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected server error while deleting agent.",
+        error: "Unexpected server error while deleting agent.",
       },
       {
         status: 500,

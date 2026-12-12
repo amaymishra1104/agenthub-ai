@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { uuidSchema } from "@/lib/validation";
 
 export async function GET(request: Request) {
   try {
@@ -12,9 +13,13 @@ export async function GET(request: Request) {
 
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
 
-    if (!user) {
+    if (authError || !user) {
+      if (authError) {
+        logger.error("Messages auth error", authError);
+      }
       return NextResponse.json(
         {
           error: "You must be logged in.",
@@ -29,20 +34,20 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
 
-    const conversationId =
-      url.searchParams.get(
-        "conversationId"
-      );
+    const parsedConversationId = uuidSchema.safeParse(
+      url.searchParams.get("conversationId")
+    );
 
-    if (!conversationId) {
+    if (!parsedConversationId.success) {
       return NextResponse.json(
         {
-          error:
-            "Conversation ID is required.",
+          error: "A valid Conversation ID is required.",
         },
         { status: 400 }
       );
     }
+
+    const conversationId = parsedConversationId.data;
 
     // ------------------------------------------
     // 3. Verify conversation belongs to
@@ -142,9 +147,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to load messages: " +
-            messagesError.message,
+          error: "Unable to load messages.",
         },
         { status: 500 }
       );
@@ -168,10 +171,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to load messages.",
+        error: "Unable to load messages.",
       },
       { status: 500 }
     );

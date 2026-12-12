@@ -5,8 +5,10 @@ import { NextResponse } from "next/server";
 
 import { logger } from "@/lib/logger";
 import { EMBEDDING_DIM } from "@/lib/rag/config";
+import { checkRateLimit, KNOWLEDGE_RATE_LIMIT } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { generateEmbedding } from "@/lib/embeddings";
+import { documentIdBodySchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
   try {
@@ -28,7 +30,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error: authError.message,
+          error: "Authentication failed.",
         },
         { status: 401 }
       );
@@ -44,24 +46,55 @@ export async function POST(request: Request) {
     }
 
     // ========================================
+    // RATE LIMIT
+    // ========================================
+
+    const rateLimitResult = checkRateLimit(
+      `knowledge:embed:${user.id}`,
+      KNOWLEDGE_RATE_LIMIT
+    );
+
+    if (!rateLimitResult.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many embedding requests. Please try again later.",
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimitResult.retryAfterSeconds),
+          },
+        }
+      );
+    }
+
+    // ========================================
     // REQUEST BODY
     // ========================================
 
-    const body = await request.json();
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
 
-    const documentId = body.documentId;
-
-    if (
-      typeof documentId !== "string" ||
-      !documentId
-    ) {
+    const parsedBody = documentIdBodySchema.safeParse(rawBody);
+    if (!parsedBody.success) {
       return NextResponse.json(
         {
-          error: "documentId is required.",
+          error:
+            parsedBody.error.issues[0]?.message ||
+            "A valid documentId is required.",
         },
         { status: 400 }
       );
     }
+
+    const { documentId } = parsedBody.data;
 
     logger.debug("[EMBED] Processing document", { documentId });
 
@@ -85,9 +118,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to find document: " +
-            documentError.message,
+          error: "Unable to find document.",
         },
         { status: 404 }
       );
@@ -153,9 +184,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to load chunks: " +
-            chunksError.message,
+          error: "Unable to load chunks.",
         },
         { status: 500 }
       );
@@ -224,9 +253,7 @@ export async function POST(request: Request) {
       if (updateError) {
         logger.error("[EMBED] Database update error", updateError, { chunkId: chunk.id });
 
-        throw new Error(
-          `Failed to save embedding: ${updateError.message}`
-        );
+        throw new Error("Failed to save embedding.");
       }
 
       // --------------------------------------
@@ -245,9 +272,7 @@ export async function POST(request: Request) {
       if (verificationError) {
         logger.error("[EMBED] Embedding verification error", verificationError, { chunkId: chunk.id });
 
-        throw new Error(
-          `Embedding was updated but could not be verified: ${verificationError.message}`
-        );
+        throw new Error("Embedding could not be verified.");
       }
 
       if (
@@ -291,10 +316,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected embedding error.",
+        error: "Unexpected embedding error.",
       },
       { status: 500 }
     );

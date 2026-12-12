@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { uuidSchema } from "@/lib/validation";
 
 const STORAGE_BUCKET = "knowledge-base";
 
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json(
         {
-          error: authError.message,
+          error: "Authentication failed.",
         },
         {
           status: 401,
@@ -49,19 +50,20 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
 
-    const agentId =
-      url.searchParams.get("agentId");
+    const parsedAgentId = uuidSchema.safeParse(url.searchParams.get("agentId"));
 
-    if (!agentId) {
+    if (!parsedAgentId.success) {
       return NextResponse.json(
         {
-          error: "agentId is required.",
+          error: "A valid agentId is required.",
         },
         {
           status: 400,
         }
       );
     }
+
+    const agentId = parsedAgentId.data;
 
     logger.debug("[KNOWLEDGE] Listing documents", { agentId });
 
@@ -115,9 +117,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to load knowledge documents: " +
-            documentsError.message,
+          error: "Unable to load knowledge documents.",
         },
         {
           status: 500,
@@ -159,9 +159,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json(
           {
-            error:
-              "Unable to load knowledge chunk status: " +
-              chunksError.message,
+            error: "Unable to load knowledge chunk status.",
           },
           {
             status: 500,
@@ -241,10 +239,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected error while loading documents.",
+        error: "Unexpected error while loading documents.",
       },
       {
         status: 500,
@@ -281,7 +276,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error: authError.message,
+          error: "Authentication failed.",
         },
         {
           status: 401,
@@ -308,22 +303,22 @@ export async function DELETE(
     const url =
       new URL(request.url);
 
-    const documentId =
-      url.searchParams.get(
-        "documentId"
-      );
+    const parsedDocId = uuidSchema.safeParse(
+      url.searchParams.get("documentId")
+    );
 
-    if (!documentId) {
+    if (!parsedDocId.success) {
       return NextResponse.json(
         {
-          error:
-            "documentId is required.",
+          error: "A valid documentId is required.",
         },
         {
           status: 400,
         }
       );
     }
+
+    const documentId = parsedDocId.data;
 
     logger.debug("[KNOWLEDGE] Deleting document", { documentId });
 
@@ -423,9 +418,7 @@ export async function DELETE(
 
       return NextResponse.json(
         {
-          error:
-            "Unable to delete knowledge chunks: " +
-            chunksDeleteError.message,
+          error: "Unable to delete knowledge chunks.",
         },
         {
           status: 500,
@@ -456,9 +449,7 @@ export async function DELETE(
 
         return NextResponse.json(
           {
-            error:
-              "Unable to delete the stored file: " +
-              storageError.message,
+            error: "Unable to delete the stored file.",
           },
           {
             status: 500,
@@ -484,7 +475,8 @@ export async function DELETE(
         .eq(
           "id",
           documentId
-        );
+        )
+        .eq("project_id", document.project_id);
 
     if (deleteDocumentError) {
       logger.error("[KNOWLEDGE] Document record deletion error", deleteDocumentError, { documentId });
@@ -492,8 +484,7 @@ export async function DELETE(
       return NextResponse.json(
         {
           error:
-            "File was removed from storage, but the document record could not be deleted: " +
-            deleteDocumentError.message,
+            "File was removed from storage, but the document record could not be deleted.",
         },
         {
           status: 500,
@@ -523,10 +514,7 @@ export async function DELETE(
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unexpected error while deleting document.",
+        error: "Unexpected error while deleting document.",
       },
       {
         status: 500,

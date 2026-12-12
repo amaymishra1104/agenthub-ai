@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
+import { createConversationSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
   try {
@@ -27,9 +28,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Authentication error: " +
-            authError.message,
+          error: "Authentication failed.",
         },
         { status: 401 }
       );
@@ -46,29 +45,34 @@ export async function POST(request: Request) {
     }
 
     // ------------------------------------------
-    // Read request body
+    // Read and validate request body
     // ------------------------------------------
 
-    const body =
-      await request.json();
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
 
-    const agentId =
-      body.agentId;
+    const parsedBody = createConversationSchema.safeParse(rawBody);
 
-    logger.debug("[CHAT] Create conversation requested", { agentId });
-
-    if (
-      !agentId ||
-      typeof agentId !== "string"
-    ) {
+    if (!parsedBody.success) {
       return NextResponse.json(
         {
           error:
-            "Agent ID is required.",
+            parsedBody.error.issues[0]?.message || "Agent ID is required.",
         },
         { status: 400 }
       );
     }
+
+    const { agentId } = parsedBody.data;
+
+    logger.debug("[CHAT] Create conversation requested", { agentId });
 
     // ------------------------------------------
     // Verify agent ownership
@@ -89,9 +93,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to find the agent: " +
-            projectError.message,
+          error: "Agent not found or you do not have access to it.",
         },
         { status: 404 }
       );
@@ -138,9 +140,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error:
-            "Unable to create conversation: " +
-            insertError.message,
+          error: "Unable to create conversation.",
         },
         { status: 500 }
       );
@@ -166,10 +166,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to create conversation.",
+        error: "Unable to create conversation.",
       },
       { status: 500 }
     );
