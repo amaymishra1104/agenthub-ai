@@ -36,7 +36,7 @@ export default async function AgentChatPage({
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <div>
       <div className="mx-auto max-w-7xl px-6 py-8">
         <div className="mb-6">
           <a
@@ -57,6 +57,6 @@ export default async function AgentChatPage({
 
         <AgentChat agentId={project.id} />
       </div>
-    </main>
+    </div>
   );
 }

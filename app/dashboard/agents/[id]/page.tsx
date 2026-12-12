@@ -80,7 +80,7 @@ Be professional, clear, and helpful.`;
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-background">
+    <div>
       {/* ======================================
           TOP HEADER
       ====================================== */}
@@ -265,6 +265,6 @@ Be professional, clear, and helpful.`;
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

@@ -2,10 +2,33 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
-export default function CreateAgentDialog() {
+type CreateAgentDialogProps = {
+  label?: string;
+  onCreated?: (agentId: string) => void;
+};
+
+export default function CreateAgentDialog({
+  label = "New agent",
+  onCreated,
+}: CreateAgentDialogProps) {
   const router = useRouter();
   const supabase = createClient();
 
@@ -21,7 +44,6 @@ export default function CreateAgentDialog() {
   async function handleCreateAgent() {
     setErrorMessage("");
 
-    // Validate agent name
     if (!name.trim()) {
       setErrorMessage("Please enter an agent name.");
       return;
@@ -30,7 +52,6 @@ export default function CreateAgentDialog() {
     setLoading(true);
 
     try {
-      // Get the currently logged-in user
       const {
         data: { user },
         error: userError,
@@ -44,11 +65,7 @@ export default function CreateAgentDialog() {
         throw new Error("You must be logged in to create an agent.");
       }
 
-      // Create the project/agent
-      const {
-        data: project,
-        error: projectError,
-      } = await supabase
+      const { data: project, error: projectError } = await supabase
         .from("projects")
         .insert({
           user_id: user.id,
@@ -66,36 +83,27 @@ export default function CreateAgentDialog() {
         throw new Error("Failed to create the agent.");
       }
 
-      // Create the system prompt associated with the project
-      const { error: promptError } = await supabase
-        .from("prompts")
-        .insert({
-          project_id: project.id,
-          content:
-            systemPrompt.trim() ||
-            "You are a helpful AI assistant.",
-        });
+      const { error: promptError } = await supabase.from("prompts").insert({
+        project_id: project.id,
+        content:
+          systemPrompt.trim() || "You are a helpful AI assistant.",
+      });
 
       if (promptError) {
-        // If prompt creation fails, remove the project
-        // so we don't leave an incomplete agent behind.
-        await supabase
-          .from("projects")
-          .delete()
-          .eq("id", project.id);
-
+        await supabase.from("projects").delete().eq("id", project.id);
         throw new Error(promptError.message);
       }
 
-      // Reset form
       setName("");
       setDescription("");
       setSystemPrompt("");
-
-      // Close modal
       setOpen(false);
+      toast.success(`Created "${project.name}".`);
 
-      // Refresh the server-rendered dashboard
+      if (onCreated) {
+        onCreated(project.id);
+      }
+
       router.refresh();
     } catch (error) {
       logger.error("Error creating agent", error);
@@ -103,146 +111,117 @@ export default function CreateAgentDialog() {
       if (error instanceof Error) {
         setErrorMessage(error.message);
       } else {
-        setErrorMessage(
-          "Something went wrong while creating the agent."
-        );
+        setErrorMessage("Something went wrong while creating the agent.");
       }
     } finally {
       setLoading(false);
     }
   }
 
-  function handleClose() {
-    if (loading) {
-      return;
-    }
-
-    setOpen(false);
-    setErrorMessage("");
-  }
-
   return (
-    <>
-      {/* Create Agent Button */}
-      <button
-        onClick={() => setOpen(true)}
-        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
-      >
-        + Create Agent
-      </button>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (loading) return;
+        setOpen(nextOpen);
+        if (!nextOpen) {
+          setErrorMessage("");
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button" className="min-h-11 gap-2 px-4 text-sm">
+          <Plus size={16} strokeWidth={1.75} />
+          <span>{label}</span>
+        </Button>
+      </DialogTrigger>
 
-      {/* Modal */}
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 dark:bg-background/80">
-          <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-xl">
-            {/* Header */}
-            <div>
-              <h2 className="text-xl font-semibold text-foreground">
-                Create Agent
-              </h2>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-heading text-lg font-semibold">
+            Create agent
+          </DialogTitle>
+          <DialogDescription>
+            Give your agent a name, a short summary, and optional system instructions.
+          </DialogDescription>
+        </DialogHeader>
 
-              <p className="mt-1 text-sm text-muted-foreground">
-                Configure your new AI agent.
-              </p>
-            </div>
-
-            {/* Form */}
-            <div className="mt-6 space-y-4">
-              {/* Agent Name */}
-              <div>
-                <label
-                  htmlFor="agent-name"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Agent Name
-                </label>
-
-                <input
-                  id="agent-name"
-                  type="text"
-                  value={name}
-                  onChange={(event) =>
-                    setName(event.target.value)
-                  }
-                  placeholder="Customer Support Agent"
-                  disabled={loading}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted"
-                />
-              </div>
-
-              {/* Description */}
-              <div>
-                <label
-                  htmlFor="agent-description"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Description
-                </label>
-
-                <input
-                  id="agent-description"
-                  type="text"
-                  value={description}
-                  onChange={(event) =>
-                    setDescription(event.target.value)
-                  }
-                  placeholder="Helps customers with orders"
-                  disabled={loading}
-                  className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted"
-                />
-              </div>
-
-              {/* System Prompt */}
-              <div>
-                <label
-                  htmlFor="system-prompt"
-                  className="text-sm font-medium text-foreground"
-                >
-                  System Prompt
-                </label>
-
-                <textarea
-                  id="system-prompt"
-                  value={systemPrompt}
-                  onChange={(event) =>
-                    setSystemPrompt(event.target.value)
-                  }
-                  placeholder="You are a helpful customer support agent..."
-                  rows={6}
-                  disabled={loading}
-                  className="mt-1 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:bg-muted"
-                />
-              </div>
-
-              {/* Error */}
-              {errorMessage && (
-                <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                  {errorMessage}
-                </div>
-              )}
-            </div>
-
-            {/* Buttons */}
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                onClick={handleClose}
-                disabled={loading}
-                className="rounded-md border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Cancel
-              </button>
-
-              <button
-                onClick={handleCreateAgent}
-                disabled={loading}
-                className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading ? "Creating..." : "Create"}
-              </button>
-            </div>
+        <div className="space-y-4 py-1">
+          <div className="space-y-1.5">
+            <Label htmlFor="create-agent-name" className="text-sm">
+              Agent name
+            </Label>
+            <Input
+              id="create-agent-name"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Customer Support Agent"
+              disabled={loading}
+              className="h-11 bg-background text-sm"
+            />
           </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="create-agent-description" className="text-sm">
+              Description
+            </Label>
+            <Input
+              id="create-agent-description"
+              type="text"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Answers customer questions from store policies"
+              disabled={loading}
+              className="h-11 bg-background text-sm"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="create-agent-prompt" className="text-sm">
+              System prompt
+            </Label>
+            <Textarea
+              id="create-agent-prompt"
+              value={systemPrompt}
+              onChange={(event) => setSystemPrompt(event.target.value)}
+              placeholder="You are a helpful customer support agent..."
+              rows={5}
+              disabled={loading}
+              className="bg-background text-sm leading-relaxed"
+            />
+          </div>
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              {errorMessage}
+            </div>
+          )}
         </div>
-      )}
-    </>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+            disabled={loading}
+            className="min-h-11 px-4 text-sm"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={handleCreateAgent}
+            disabled={loading}
+            className="min-h-11 px-4 text-sm"
+          >
+            {loading ? "Creating..." : "Create agent"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
