@@ -191,15 +191,16 @@ export default function UserMenu({
         }
         aria-label="Open profile menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-1.5 shadow-sm transition hover:border-gray-300 hover:bg-gray-50"
+        className="flex items-center gap-2 rounded-xl border border-border bg-card px-2 py-1.5 shadow-sm transition hover:border-ring/50 hover:bg-muted"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-950 text-xs font-semibold text-white">
+        <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground">
           {initial}
         </span>
 
         <ChevronDown
           size={15}
-          className={`text-gray-500 transition-transform ${
+          strokeWidth={1.75}
+          className={`text-muted-foreground transition-transform ${
             open
               ? "rotate-180"
               : ""
@@ -212,24 +213,24 @@ export default function UserMenu({
       ================================== */}
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl">
+        <div className="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-popover shadow-xl">
 
           {/* User information */}
 
-          <div className="border-b border-gray-100 px-4 py-4">
+          <div className="border-b border-border px-4 py-4">
             <div className="flex items-center gap-3">
 
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-950 text-sm font-semibold text-white">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
                 {initial}
               </div>
 
               <div className="min-w-0">
 
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+                <p className="text-xs font-medium text-muted-foreground">
                   Signed in as
                 </p>
 
-                <p className="mt-1 truncate text-sm font-medium text-gray-900">
+                <p className="mt-1 truncate text-sm font-medium text-popover-foreground">
                   {email}
                 </p>
 
@@ -250,14 +251,15 @@ export default function UserMenu({
               onClick={
                 handleLogout
               }
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-destructive transition hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
 
               {loggingOut ? (
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" />
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-destructive/30 border-t-destructive" />
               ) : (
                 <LogOut
                   size={17}
+                  strokeWidth={1.75}
                 />
               )}
 

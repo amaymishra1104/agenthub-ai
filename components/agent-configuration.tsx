@@ -67,13 +67,13 @@ export default function AgentConfiguration({
   }
 
   return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
       <div>
-        <h2 className="text-lg font-semibold text-gray-950">
+        <h2 className="text-lg font-semibold text-foreground">
           Agent Configuration
         </h2>
 
-        <p className="mt-1 text-sm leading-6 text-gray-500">
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
           Configure your agent&apos;s identity and behavior.
           These instructions are used when generating
           responses.
@@ -86,7 +86,7 @@ export default function AgentConfiguration({
         <div>
           <label
             htmlFor="agent-name"
-            className="block text-sm font-medium text-gray-900"
+            className="block text-sm font-medium text-foreground"
           >
             Agent Name
           </label>
@@ -99,7 +99,7 @@ export default function AgentConfiguration({
               setName(event.target.value)
             }
             placeholder="e.g. Customer Support Agent"
-            className="mt-2 w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10"
+            className="mt-2 w-full rounded-md border border-input bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
           />
         </div>
 
@@ -108,7 +108,7 @@ export default function AgentConfiguration({
         <div>
           <label
             htmlFor="agent-description"
-            className="block text-sm font-medium text-gray-900"
+            className="block text-sm font-medium text-foreground"
           >
             Description
           </label>
@@ -121,7 +121,7 @@ export default function AgentConfiguration({
             }
             placeholder="Describe what this agent does."
             rows={3}
-            className="mt-2 w-full resize-y rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm leading-6 text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10"
+            className="mt-2 w-full resize-y rounded-md border border-input bg-background px-4 py-3 text-sm leading-6 text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
           />
         </div>
 
@@ -131,12 +131,12 @@ export default function AgentConfiguration({
           <div className="flex items-center justify-between gap-4">
             <label
               htmlFor="agent-prompt"
-              className="block text-sm font-medium text-gray-900"
+              className="block text-sm font-medium text-foreground"
             >
               System Instructions
             </label>
 
-            <span className="text-xs text-gray-400">
+            <span className="text-xs text-muted-foreground">
               {prompt.length} characters
             </span>
           </div>
@@ -158,10 +158,10 @@ If the required information is not available,
 clearly say that you do not have the information.
 Do not invent company-specific facts.`}
             rows={10}
-            className="mt-2 w-full resize-y rounded-lg border border-gray-300 bg-white px-4 py-3 font-mono text-sm leading-6 text-gray-900 outline-none transition placeholder:font-sans placeholder:text-gray-400 focus:border-gray-900 focus:ring-2 focus:ring-gray-900/10"
+            className="mt-2 w-full resize-y rounded-md border border-input bg-background px-4 py-3 font-mono text-sm leading-6 text-foreground outline-none transition placeholder:font-sans placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
           />
 
-          <p className="mt-2 text-xs leading-5 text-gray-500">
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
             These instructions define the role, behavior,
             tone, and rules of your AI agent.
           </p>
@@ -172,10 +172,10 @@ Do not invent company-specific facts.`}
 
       {(message || error) && (
         <div
-          className={`mt-5 rounded-lg border px-4 py-3 text-sm ${
+          className={`mt-5 rounded-md border px-4 py-3 text-sm ${
             error
-              ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
+              ? "border-destructive/30 bg-destructive/10 text-destructive"
+              : "border-primary/30 bg-primary/10 text-primary"
           }`}
         >
           {error || message}
@@ -184,12 +184,12 @@ Do not invent company-specific facts.`}
 
       {/* Save */}
 
-      <div className="mt-6 flex justify-end border-t border-gray-100 pt-5">
+      <div className="mt-6 flex justify-end border-t border-border pt-5">
         <button
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="rounded-lg bg-gray-950 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {saving ? "Saving..." : "Save Changes"}
         </button>

@@ -768,18 +768,18 @@ export default function KnowledgeBase({
   // =========================================================
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+    <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
       {/* =====================================================
           HEADER
       ===================================================== */}
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-gray-900">
+          <h2 className="text-xl font-semibold text-foreground">
             Knowledge Base
           </h2>
 
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             Upload documents that your AI
             agent can use when answering
             questions.
@@ -787,7 +787,7 @@ export default function KnowledgeBase({
         </div>
 
         {documents.length > 0 && (
-          <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
+          <div className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
             {documents.length}{" "}
             {documents.length === 1
               ? "document"
@@ -815,21 +815,21 @@ export default function KnowledgeBase({
             deletingDocumentId !==
               null
           }
-          className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 px-6 py-10 text-center transition hover:border-gray-500 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-input px-6 py-10 text-center transition hover:border-ring hover:bg-muted/50 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-lg">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-lg text-foreground">
             {uploading
               ? "..."
               : "↑"}
           </div>
 
-          <p className="mt-4 text-sm font-medium text-gray-900">
+          <p className="mt-4 text-sm font-medium text-foreground">
             {uploading
               ? "Processing document..."
               : "Upload a document"}
           </p>
 
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             PDF, TXT, or Markdown ·
             Maximum 10 MB
           </p>
@@ -860,7 +860,7 @@ export default function KnowledgeBase({
       ===================================================== */}
 
       {message && (
-        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+        <div className="mt-4 rounded-md border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
           {message}
         </div>
       )}
@@ -870,7 +870,7 @@ export default function KnowledgeBase({
       ===================================================== */}
 
       {error && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -881,12 +881,12 @@ export default function KnowledgeBase({
 
       <div className="mt-8">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-900">
+          <h3 className="text-sm font-semibold text-foreground">
             Documents
           </h3>
 
           {documents.length > 0 && (
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               {documents.length}{" "}
               {documents.length === 1
                 ? "document"
@@ -896,17 +896,17 @@ export default function KnowledgeBase({
         </div>
 
         {documents.length === 0 ? (
-          <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-8 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl shadow-sm">
+          <div className="mt-3 rounded-xl border border-border bg-muted/40 p-8 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-card text-xl shadow-sm">
               📚
             </div>
 
-            <p className="mt-3 text-sm font-medium text-gray-700">
+            <p className="mt-3 text-sm font-medium text-foreground">
               No documents uploaded
               yet.
             </p>
 
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-muted-foreground">
               Upload your first document
               above to give your agent
               additional knowledge.
@@ -943,7 +943,7 @@ export default function KnowledgeBase({
                     key={
                       document.id
                     }
-                    className="rounded-xl border border-gray-200 bg-white p-4 transition hover:border-gray-300 hover:shadow-sm"
+                    className="rounded-xl border border-border bg-card p-4 transition hover:border-ring/50 hover:shadow-sm"
                   >
                     {/* ==========================================
                         DOCUMENT HEADER
@@ -951,18 +951,18 @@ export default function KnowledgeBase({
 
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-lg">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-lg">
                           📄
                         </div>
 
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-gray-900">
+                          <p className="truncate text-sm font-medium text-foreground">
                             {
                               document.file_name
                             }
                           </p>
 
-                          <p className="mt-0.5 text-xs text-gray-500">
+                          <p className="mt-0.5 text-xs text-muted-foreground">
                             {getFileTypeLabel(
                               document.file_type
                             )}
@@ -976,27 +976,27 @@ export default function KnowledgeBase({
 
                       <div className="flex shrink-0 items-center gap-2">
                         {isDeleting ? (
-                          <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                          <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive">
                             Deleting...
                           </span>
                         ) : isProcessing ? (
-                          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
                             Processing...
                           </span>
                         ) : isEmbedding ? (
-                          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
                             Generating...
                           </span>
                         ) : isEmbedded ? (
-                          <span className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
+                          <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
                             ✓ Embedded
                           </span>
                         ) : hasChunks ? (
-                          <span className="rounded-full bg-yellow-50 px-2.5 py-1 text-xs font-medium text-yellow-700">
+                          <span className="rounded-full border border-citation-border bg-citation px-2.5 py-1 text-xs font-medium text-citation-foreground">
                             Processed
                           </span>
                         ) : (
-                          <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                          <span className="rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive">
                             Processing required
                           </span>
                         )}
@@ -1010,24 +1010,24 @@ export default function KnowledgeBase({
                     <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                       {/* STEP 1 */}
 
-                      <div className="rounded-lg bg-gray-50 px-3 py-2">
-                        <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                      <div className="rounded-md bg-muted px-3 py-2">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           Step 1
                         </p>
 
-                        <p className="mt-0.5 text-xs font-medium text-gray-700">
+                        <p className="mt-0.5 text-xs font-medium text-foreground">
                           ✓ Document uploaded
                         </p>
                       </div>
 
                       {/* STEP 2 */}
 
-                      <div className="rounded-lg bg-gray-50 px-3 py-2">
-                        <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                      <div className="rounded-md bg-muted px-3 py-2">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           Step 2
                         </p>
 
-                        <p className="mt-0.5 text-xs font-medium text-gray-700">
+                        <p className="mt-0.5 text-xs font-medium text-foreground">
                           {hasChunks
                             ? "✓ Document processed"
                             : isProcessing
@@ -1038,12 +1038,12 @@ export default function KnowledgeBase({
 
                       {/* STEP 3 */}
 
-                      <div className="rounded-lg bg-gray-50 px-3 py-2">
-                        <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                      <div className="rounded-md bg-muted px-3 py-2">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           Step 3
                         </p>
 
-                        <p className="mt-0.5 text-xs font-medium text-gray-700">
+                        <p className="mt-0.5 text-xs font-medium text-foreground">
                           {isEmbedded
                             ? "✓ Vector embedding ready"
                             : isEmbedding
@@ -1059,16 +1059,16 @@ export default function KnowledgeBase({
                         ACTIONS
                     =========================================== */}
 
-                    <div className="mt-4 flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="mt-4 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         {isEmbedded ? (
                           <>
-                            <p className="text-sm font-medium text-gray-800">
+                            <p className="text-sm font-medium text-foreground">
                               Ready for semantic
                               search
                             </p>
 
-                            <p className="mt-0.5 text-xs text-gray-500">
+                            <p className="mt-0.5 text-xs text-muted-foreground">
                               {document.embedded_chunk_count ??
                                 document.chunk_count ??
                                 0}{" "}
@@ -1085,12 +1085,12 @@ export default function KnowledgeBase({
                           </>
                         ) : !hasChunks ? (
                           <>
-                            <p className="text-sm font-medium text-gray-800">
+                            <p className="text-sm font-medium text-foreground">
                               Process document into
                               knowledge chunks
                             </p>
 
-                            <p className="mt-0.5 text-xs text-gray-500">
+                            <p className="mt-0.5 text-xs text-muted-foreground">
                               Extract text and split
                               this document into chunks
                               before generating
@@ -1099,12 +1099,12 @@ export default function KnowledgeBase({
                           </>
                         ) : (
                           <>
-                            <p className="text-sm font-medium text-gray-800">
+                            <p className="text-sm font-medium text-foreground">
                               Convert document chunks
                               into vector embeddings
                             </p>
 
-                            <p className="mt-0.5 text-xs text-gray-500">
+                            <p className="mt-0.5 text-xs text-muted-foreground">
                               Embeddings enable
                               semantic search over
                               this document.
@@ -1119,7 +1119,7 @@ export default function KnowledgeBase({
                         ======================================= */}
 
                         {isEmbedded ? (
-                          <div className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
+                          <div className="rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary">
                             ✓ Ready
                           </div>
                         ) : !hasChunks ? (
@@ -1139,7 +1139,7 @@ export default function KnowledgeBase({
                               deletingDocumentId !==
                                 null
                             }
-                            className="rounded-md bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isProcessing
                               ? "Processing..."
@@ -1162,7 +1162,7 @@ export default function KnowledgeBase({
                               deletingDocumentId !==
                                 null
                             }
-                            className="rounded-md bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isEmbedding
                               ? "Generating..."
@@ -1190,7 +1190,7 @@ export default function KnowledgeBase({
                             deletingDocumentId !==
                               null
                           }
-                          className="rounded-md border border-red-200 bg-white px-4 py-2 text-xs font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="rounded-md border border-destructive/30 bg-card px-4 py-2 text-xs font-medium text-destructive transition hover:border-destructive/50 hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {isDeleting
                             ? "Deleting..."

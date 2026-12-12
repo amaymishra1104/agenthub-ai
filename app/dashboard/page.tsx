@@ -56,7 +56,7 @@ export default async function DashboardPage() {
   // ========================================
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-7xl px-6 py-10 lg:px-8">
 
         {/* ========================================
@@ -71,17 +71,17 @@ export default async function DashboardPage() {
             ================================== */}
 
             <div>
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 shadow-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
 
                 AgentHub
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight text-gray-950 sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                 My Agents
               </h1>
 
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500 sm:text-base">
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
                 Create, configure, and test AI agents with their own
                 instructions and knowledge bases.
               </p>
@@ -118,26 +118,26 @@ export default async function DashboardPage() {
               TOTAL AGENTS
           ================================== */}
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Total Agents
                 </p>
 
-                <p className="mt-2 text-3xl font-bold tracking-tight text-gray-950">
+                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground">
                   {agentCount}
                 </p>
 
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {agentCount === 1
                     ? "AI agent in your workspace"
                     : "AI agents in your workspace"}
                 </p>
               </div>
 
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-950 text-xl text-white">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-xl text-primary-foreground">
                 ✦
               </div>
 
@@ -148,24 +148,24 @@ export default async function DashboardPage() {
               WORKSPACE
           ================================== */}
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Workspace
                 </p>
 
-                <p className="mt-2 text-lg font-semibold text-gray-950">
+                <p className="mt-2 text-lg font-semibold text-foreground">
                   AI Agent Workspace
                 </p>
 
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Configure, ground, and test your agents
                 </p>
               </div>
 
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-lg text-gray-700">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-lg text-foreground">
                 ◎
               </div>
 
@@ -187,18 +187,18 @@ export default async function DashboardPage() {
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-gray-950">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground">
                 Your Agents
               </h2>
 
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm text-muted-foreground">
                 Open an agent to configure its instructions, knowledge
                 base, and chat.
               </p>
             </div>
 
             {agentCount > 0 && (
-              <div className="inline-flex w-fit rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600">
+              <div className="inline-flex w-fit rounded-full bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
                 {agentCount}{" "}
                 {agentCount === 1
                   ? "agent"
@@ -214,17 +214,17 @@ export default async function DashboardPage() {
 
           {agentCount === 0 ? (
 
-            <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center shadow-sm">
+            <div className="rounded-xl border border-dashed border-border bg-card px-6 py-16 text-center shadow-sm">
 
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-950 text-2xl text-white">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-xl bg-primary text-2xl text-primary-foreground">
                 ✦
               </div>
 
-              <h2 className="mt-5 text-xl font-semibold text-gray-950">
+              <h2 className="mt-5 text-xl font-semibold text-foreground">
                 Create your first agent
               </h2>
 
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
                 Build an AI agent with a specific purpose, custom
                 instructions, and its own knowledge base.
               </p>
@@ -247,7 +247,7 @@ export default async function DashboardPage() {
 
                 <article
                   key={project.id}
-                  className="group flex min-h-[280px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-lg"
+                  className="group flex min-h-[280px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-ring/50 hover:shadow-lg"
                 >
 
                   {/* ==================================
@@ -262,21 +262,21 @@ export default async function DashboardPage() {
 
                       <div className="flex min-w-0 items-center gap-3">
 
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-950 text-lg text-white">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-lg text-primary-foreground">
                           ✦
                         </div>
 
                         <div className="min-w-0">
 
-                          <h3 className="truncate text-base font-semibold text-gray-950">
+                          <h3 className="truncate text-base font-semibold text-foreground">
                             {project.name}
                           </h3>
 
                           <div className="mt-1 flex items-center gap-1.5">
 
-                            <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
 
-                            <span className="text-xs font-medium text-gray-500">
+                            <span className="text-xs font-medium text-muted-foreground">
                               Active
                             </span>
 
@@ -288,7 +288,7 @@ export default async function DashboardPage() {
 
                       {/* Agent badge */}
 
-                      <span className="shrink-0 rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-[11px] font-medium text-gray-500">
+                      <span className="shrink-0 rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                         AI Agent
                       </span>
 
@@ -298,7 +298,7 @@ export default async function DashboardPage() {
                         DESCRIPTION
                     ================================== */}
 
-                    <p className="mt-6 line-clamp-3 min-h-[72px] text-sm leading-6 text-gray-500">
+                    <p className="mt-6 line-clamp-3 min-h-[72px] text-sm leading-6 text-muted-foreground">
                       {project.description ||
                         "No description provided for this agent."}
                     </p>
@@ -309,15 +309,15 @@ export default async function DashboardPage() {
 
                     <div className="mt-6 flex flex-wrap gap-2">
 
-                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-600">
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                         Custom Instructions
                       </span>
 
-                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-600">
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                         Knowledge Base
                       </span>
 
-                      <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-600">
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                         RAG
                       </span>
 
@@ -329,7 +329,7 @@ export default async function DashboardPage() {
                       CARD ACTIONS
                   ================================== */}
 
-                  <div className="mt-auto border-t border-gray-100 bg-gray-50/70 p-4">
+                  <div className="mt-auto border-t border-border bg-muted/40 p-4">
 
                     <div className="flex gap-2">
 
@@ -337,7 +337,7 @@ export default async function DashboardPage() {
 
                       <Link
                         href={`/dashboard/agents/${project.id}`}
-                        className="flex flex-1 items-center justify-between rounded-xl bg-gray-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-gray-800"
+                        className="flex flex-1 items-center justify-between rounded-md bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
                       >
                         <span>
                           Open Agent
@@ -374,8 +374,8 @@ export default async function DashboardPage() {
         ======================================== */}
 
         {agentCount > 0 && (
-          <footer className="mt-12 border-t border-gray-200 pt-6">
-            <p className="text-center text-xs leading-5 text-gray-400">
+          <footer className="mt-12 border-t border-border pt-6">
+            <p className="text-center text-xs leading-5 text-muted-foreground">
               Each agent has its own instructions, conversations, and
               knowledge base.
             </p>

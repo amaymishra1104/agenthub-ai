@@ -80,50 +80,50 @@ Be professional, clear, and helpful.`;
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-background">
       {/* ======================================
           TOP HEADER
       ====================================== */}
 
-      <header className="border-b border-gray-200 bg-white">
+      <header className="border-b border-border bg-card">
         <div className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <Link
                 href="/dashboard"
-                className="inline-flex items-center text-sm font-medium text-gray-500 transition hover:text-gray-950"
+                className="inline-flex items-center text-sm font-medium text-muted-foreground transition hover:text-foreground"
               >
                 ← Back to Dashboard
               </Link>
 
               <div className="mt-4 flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-950 text-lg text-white">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-lg text-primary-foreground">
                   ✦
                 </div>
 
                 <div className="min-w-0">
-                  <h1 className="truncate text-2xl font-bold tracking-tight text-gray-950 sm:text-3xl">
+                  <h1 className="truncate text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
                     {project.name}
                   </h1>
 
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-primary" />
 
-                    <span className="text-xs font-medium text-gray-500">
+                    <span className="text-xs font-medium text-muted-foreground">
                       Active AI Agent
                     </span>
                   </div>
                 </div>
               </div>
 
-              <p className="mt-4 max-w-3xl text-sm leading-6 text-gray-500">
+              <p className="mt-4 max-w-3xl text-sm leading-6 text-muted-foreground">
                 {project.description ||
                   "Configure your agent, connect knowledge, and test how it responds to users."}
               </p>
             </div>
 
             <div className="shrink-0">
-              <div className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600">
+              <div className="rounded-full border border-border bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground">
                 Agent Workspace
               </div>
             </div>
@@ -141,44 +141,44 @@ Be professional, clear, and helpful.`;
         ==================================== */}
 
         <section className="mb-8 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Agent
             </p>
 
-            <p className="mt-2 text-sm font-semibold text-gray-950">
+            <p className="mt-2 text-sm font-semibold text-foreground">
               {project.name}
             </p>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Custom AI assistant
             </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Instructions
             </p>
 
-            <p className="mt-2 text-sm font-semibold text-gray-950">
+            <p className="mt-2 text-sm font-semibold text-foreground">
               {prompt?.content ? "Configured" : "Default"}
             </p>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Controls agent behavior
             </p>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+          <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Knowledge
             </p>
 
-            <p className="mt-2 text-sm font-semibold text-gray-950">
+            <p className="mt-2 text-sm font-semibold text-foreground">
               RAG Enabled
             </p>
 
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Ground responses in your documents
             </p>
           </div>
@@ -190,11 +190,11 @@ Be professional, clear, and helpful.`;
 
         <section>
           <div className="mb-4">
-            <h2 className="text-xl font-semibold tracking-tight text-gray-950">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
               Agent Configuration
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted-foreground">
               Define what your agent is called, what it does, and how it
               should respond.
             </p>
@@ -214,11 +214,11 @@ Be professional, clear, and helpful.`;
 
         <section className="mt-10">
           <div className="mb-4">
-            <h2 className="text-xl font-semibold tracking-tight text-gray-950">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
               Knowledge Base
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted-foreground">
               Upload documents that your agent can use to provide
               grounded answers.
             </p>
@@ -233,11 +233,11 @@ Be professional, clear, and helpful.`;
 
         <section className="mt-10">
           <div className="mb-4">
-            <h2 className="text-xl font-semibold tracking-tight text-gray-950">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
               Test Your Agent
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-muted-foreground">
               Start a conversation and verify your agent&apos;s behavior,
               instructions, and knowledge retrieval.
             </p>
@@ -250,15 +250,15 @@ Be professional, clear, and helpful.`;
             FOOTER
         ==================================== */}
 
-        <div className="mt-12 border-t border-gray-200 pt-6">
+        <div className="mt-12 border-t border-border pt-6">
           <div className="flex flex-col gap-2 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-muted-foreground">
               AgentHub · Agent configuration, knowledge, and testing
             </p>
 
             <Link
               href="/dashboard"
-              className="text-xs font-medium text-gray-500 transition hover:text-gray-950"
+              className="text-xs font-medium text-muted-foreground transition hover:text-foreground"
             >
               Back to all agents →
             </Link>

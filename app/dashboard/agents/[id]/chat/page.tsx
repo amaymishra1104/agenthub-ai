@@ -36,21 +36,21 @@ export default async function AgentChatPage({
   }
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-7xl px-6 py-8">
         <div className="mb-6">
           <a
             href={`/dashboard/agents/${project.id}`}
-            className="text-sm text-gray-500 hover:text-gray-900"
+            className="text-sm text-muted-foreground hover:text-foreground"
           >
             ← Back to Agent
           </a>
 
-          <h1 className="mt-3 text-3xl font-bold text-gray-900">
+          <h1 className="mt-3 text-3xl font-bold text-foreground">
             {project.name}
           </h1>
 
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-muted-foreground">
             Test and interact with your AI agent.
           </p>
         </div>

@@ -106,10 +106,11 @@ export default function DeleteAgentButton({
             true
           );
         }}
-        className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-medium text-red-600 transition hover:border-red-300 hover:bg-red-50"
+        className="inline-flex items-center gap-2 rounded-md border border-destructive/30 bg-card px-4 py-2.5 text-sm font-medium text-destructive transition hover:border-destructive/50 hover:bg-destructive/10"
       >
         <Trash2
           size={16}
+          strokeWidth={1.75}
         />
 
         Delete
@@ -120,9 +121,9 @@ export default function DeleteAgentButton({
       ==================================================== */}
 
       {showConfirmation && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 dark:bg-background/80">
           <div
-            className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-agent-title"
@@ -130,24 +131,25 @@ export default function DeleteAgentButton({
             {/* Header */}
 
             <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
                 <Trash2
                   size={20}
+                  strokeWidth={1.75}
                 />
               </div>
 
               <div>
                 <h2
                   id="delete-agent-title"
-                  className="text-lg font-semibold text-gray-950"
+                  className="text-lg font-semibold text-foreground"
                 >
                   Delete agent?
                 </h2>
 
-                <p className="mt-1 text-sm leading-6 text-gray-500">
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
                   This will permanently
                   delete{" "}
-                  <span className="font-medium text-gray-800">
+                  <span className="font-medium text-foreground">
                     {agentName}
                   </span>
                   , including its
@@ -160,8 +162,8 @@ export default function DeleteAgentButton({
 
             {/* Warning */}
 
-            <div className="mt-5 rounded-xl border border-red-100 bg-red-50 px-4 py-3">
-              <p className="text-xs leading-5 text-red-700">
+            <div className="mt-5 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3">
+              <p className="text-xs leading-5 text-destructive">
                 This action cannot be
                 undone.
               </p>
@@ -170,8 +172,8 @@ export default function DeleteAgentButton({
             {/* Error */}
 
             {error && (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                <p className="text-sm text-red-700">
+              <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3">
+                <p className="text-sm text-destructive">
                   {error}
                 </p>
               </div>
@@ -191,7 +193,7 @@ export default function DeleteAgentButton({
                   );
                   setError("");
                 }}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -204,12 +206,13 @@ export default function DeleteAgentButton({
                 onClick={
                   handleDelete
                 }
-                className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-md bg-destructive px-4 py-2.5 text-sm font-medium text-destructive-foreground transition hover:bg-destructive/90 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isDeleting ? (
                   <>
                     <Loader2
                       size={16}
+                      strokeWidth={1.75}
                       className="animate-spin"
                     />
 
@@ -219,6 +222,7 @@ export default function DeleteAgentButton({
                   <>
                     <Trash2
                       size={16}
+                      strokeWidth={1.75}
                     />
 
                     Delete Agent

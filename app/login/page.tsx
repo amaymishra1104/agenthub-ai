@@ -217,9 +217,9 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
+    <main className="flex min-h-screen items-center justify-center bg-background p-6">
 
-      <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 shadow-sm">
 
         {/* ==================================
             HEADER
@@ -227,11 +227,11 @@ export default function LoginPage() {
 
         <div className="mb-8 text-center">
 
-          <h1 className="text-3xl font-bold text-gray-900">
+          <h1 className="text-3xl font-bold text-foreground">
             Login
           </h1>
 
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-2 text-sm text-muted-foreground">
             Login to your AgentHub account.
           </p>
 
@@ -254,7 +254,7 @@ export default function LoginPage() {
 
             <label
               htmlFor="email"
-              className="block text-sm font-medium text-gray-900"
+              className="block text-sm font-medium text-foreground"
             >
               Email
             </label>
@@ -273,7 +273,7 @@ export default function LoginPage() {
               placeholder="you@example.com"
               autoComplete="email"
               disabled={loading}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500 disabled:bg-gray-100"
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:bg-muted"
             />
 
           </div>
@@ -284,7 +284,7 @@ export default function LoginPage() {
 
             <label
               htmlFor="password"
-              className="block text-sm font-medium text-gray-900"
+              className="block text-sm font-medium text-foreground"
             >
               Password
             </label>
@@ -303,7 +303,7 @@ export default function LoginPage() {
               placeholder="Enter your password"
               autoComplete="current-password"
               disabled={loading}
-              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500 disabled:bg-gray-100"
+              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:bg-muted"
             />
 
           </div>
@@ -313,7 +313,7 @@ export default function LoginPage() {
           {errorMessage && (
             <div
               role="alert"
-              className="rounded-md border border-red-200 bg-red-50 p-3 text-sm leading-5 text-red-700"
+              className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm leading-5 text-destructive"
             >
               {errorMessage}
             </div>
@@ -324,7 +324,7 @@ export default function LoginPage() {
           {successMessage && (
             <div
               role="status"
-              className="rounded-md border border-green-200 bg-green-50 p-3 text-sm leading-5 text-green-700"
+              className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm leading-5 text-primary"
             >
               {successMessage}
             </div>
@@ -335,7 +335,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading
               ? "Logging in..."
@@ -348,13 +348,13 @@ export default function LoginPage() {
             SIGNUP
         ================================== */}
 
-        <div className="mt-6 text-center text-sm text-gray-600">
+        <div className="mt-6 text-center text-sm text-muted-foreground">
 
           Don&apos;t have an account?{" "}
 
           <Link
             href="/signup"
-            className="font-medium text-gray-900 underline underline-offset-4"
+            className="font-medium text-foreground underline underline-offset-4"
           >
             Create an account
           </Link>

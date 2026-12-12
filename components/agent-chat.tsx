@@ -838,13 +838,13 @@ export default function AgentChat({
   // ==========================================
 
   return (
-    <div className="flex min-h-[650px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="flex min-h-[650px] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
       {/* ====================================== */}
       {/* SIDEBAR */}
       {/* ====================================== */}
 
-      <aside className="flex w-[280px] shrink-0 flex-col border-r border-gray-200 bg-gray-50">
-        <div className="border-b border-gray-200 p-4">
+      <aside className="flex w-[280px] shrink-0 flex-col border-r border-border bg-muted/40">
+        <div className="border-b border-border p-4">
           <button
             onClick={
               handleNewChat
@@ -852,7 +852,7 @@ export default function AgentChat({
             disabled={
               creatingConversation
             }
-            className="w-full rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {creatingConversation
               ? "Creating..."
@@ -862,17 +862,17 @@ export default function AgentChat({
 
         <div className="flex-1 overflow-y-auto p-3">
           {loadingConversations ? (
-            <p className="p-2 text-sm text-gray-500">
+            <p className="p-2 text-sm text-muted-foreground">
               Loading...
             </p>
           ) : conversations.length ===
             0 ? (
             <div className="p-2 text-center">
-              <p className="text-sm font-medium text-gray-700">
+              <p className="text-sm font-medium text-foreground">
                 No conversations
               </p>
 
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Click New Chat to
                 start.
               </p>
@@ -890,19 +890,19 @@ export default function AgentChat({
                         conversation.id
                       )
                     }
-                    className={`w-full rounded-lg px-3 py-3 text-left transition ${
+                    className={`w-full rounded-md px-3 py-3 text-left transition ${
                       selectedConversationId ===
                       conversation.id
-                        ? "bg-white shadow-sm ring-1 ring-gray-200"
-                        : "hover:bg-white"
+                        ? "bg-card shadow-sm ring-1 ring-border"
+                        : "hover:bg-card"
                     }`}
                   >
-                    <p className="truncate text-sm font-medium text-gray-900">
+                    <p className="truncate text-sm font-medium text-foreground">
                       {conversation.title ||
                         "New Conversation"}
                     </p>
 
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {conversation.updated_at
                         ? new Date(
                             conversation.updated_at
@@ -924,12 +924,12 @@ export default function AgentChat({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Header */}
 
-        <div className="border-b border-gray-200 p-5">
-          <h2 className="text-xl font-semibold text-gray-900">
+        <div className="border-b border-border p-5">
+          <h2 className="text-xl font-semibold text-foreground">
             Chat
           </h2>
 
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             Test your AI agent.
           </p>
         </div>
@@ -939,7 +939,7 @@ export default function AgentChat({
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {loadingMessages ? (
             <div className="flex min-h-[450px] items-center justify-center">
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-muted-foreground">
                 Loading messages...
               </p>
             </div>
@@ -947,15 +947,15 @@ export default function AgentChat({
             0 ? (
             <div className="flex min-h-[450px] items-center justify-center">
               <div className="text-center">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground">
                   AI
                 </div>
 
-                <h3 className="font-semibold text-gray-900">
+                <h3 className="font-semibold text-foreground">
                   Start a conversation
                 </h3>
 
-                <p className="mt-2 max-w-sm text-sm text-gray-500">
+                <p className="mt-2 max-w-sm text-sm text-muted-foreground">
                   Ask your agent
                   anything.
                 </p>
@@ -984,14 +984,14 @@ export default function AgentChat({
                     }`}
                   >
                     <div
-                      className={`max-w-[80%] rounded-2xl px-4 py-3 ${
+                      className={`max-w-[80%] rounded-xl px-4 py-3 ${
                         message.role ===
                         "user"
-                          ? "bg-black text-white"
-                          : "bg-gray-100 text-gray-900"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-foreground"
                       }`}
                     >
-                      <div className="mb-1 text-xs font-medium opacity-60">
+                      <div className="mb-1 text-xs font-medium opacity-75">
                         {message.role ===
                         "user"
                           ? "You"
@@ -1011,8 +1011,8 @@ export default function AgentChat({
 
           {loading && (
             <div className="flex justify-start">
-              <div className="rounded-2xl bg-gray-100 px-4 py-3">
-                <span className="text-sm text-gray-500">
+              <div className="rounded-xl bg-muted px-4 py-3">
+                <span className="text-sm text-muted-foreground">
                   Assistant is
                   thinking...
                 </span>
@@ -1024,8 +1024,8 @@ export default function AgentChat({
         {/* Error */}
 
         {errorMessage && (
-          <div className="border-t border-gray-200 px-5 py-3">
-            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div className="border-t border-border px-5 py-3">
+            <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
               {
                 errorMessage
               }
@@ -1035,7 +1035,7 @@ export default function AgentChat({
 
         {/* Input */}
 
-        <div className="border-t border-gray-200 p-4">
+        <div className="border-t border-border p-4">
           <form
             onSubmit={
               handleSubmit
@@ -1079,7 +1079,7 @@ export default function AgentChat({
                 loading ||
                 !selectedConversationId
               }
-              className="min-h-[52px] flex-1 resize-none rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-500 focus:ring-1 focus:ring-gray-500 disabled:bg-gray-100"
+              className="min-h-[52px] flex-1 resize-none rounded-md border border-input bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 disabled:bg-muted"
             />
 
             <button
@@ -1089,7 +1089,7 @@ export default function AgentChat({
                 !input.trim() ||
                 !selectedConversationId
               }
-              className="rounded-lg bg-black px-5 py-3 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-md bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading
                 ? "Sending..."
@@ -1097,7 +1097,7 @@ export default function AgentChat({
             </button>
           </form>
 
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="mt-2 text-xs text-muted-foreground">
             Press Enter to send ·
             Shift + Enter for a
             new line
