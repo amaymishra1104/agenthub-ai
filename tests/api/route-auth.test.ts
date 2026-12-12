@@ -1,0 +1,408 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetRateLimits } from "@/lib/rate-limit";
+
+const USER_ID = "11111111-1111-4111-8111-111111111111";
+const OTHER_USER_ID = "22222222-2222-4222-8222-222222222222";
+const AGENT_ID = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION_ID = "44444444-4444-4444-8444-444444444444";
+const DOCUMENT_ID = "55555555-5555-4555-8555-555555555555";
+
+const mockGetUser = vi.fn();
+const mockFrom = vi.fn();
+const mockRpc = vi.fn();
+const mockGroqCreate = vi.fn();
+const mockGenerateEmbedding = vi.fn();
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: vi.fn(async () => ({
+    auth: { getUser: mockGetUser },
+    from: mockFrom,
+    rpc: mockRpc,
+    storage: {
+      from: vi.fn(() => ({
+        upload: vi.fn(),
+        download: vi.fn(),
+        remove: vi.fn(),
+      })),
+    },
+  })),
+}));
+
+vi.mock("@/lib/embeddings", () => ({
+  generateEmbedding: mockGenerateEmbedding,
+}));
+
+vi.mock("groq-sdk", () => ({
+  default: class MockGroq {
+    chat = {
+      completions: {
+        create: mockGroqCreate,
+      },
+    };
+  },
+}));
+
+function makeQueryChain(result: { data: unknown; error: unknown }) {
+  const chain: Record<string, unknown> = {};
+  const returnSelf = () => chain;
+  chain.select = vi.fn(returnSelf);
+  chain.eq = vi.fn(returnSelf);
+  chain.order = vi.fn(returnSelf);
+  chain.limit = vi.fn(returnSelf);
+  chain.in = vi.fn(returnSelf);
+  chain.insert = vi.fn(async () => ({ error: null }));
+  chain.update = vi.fn(returnSelf);
+  chain.delete = vi.fn(returnSelf);
+  chain.single = vi.fn(async () => result);
+  chain.maybeSingle = vi.fn(async () => result);
+  return chain;
+}
+
+describe("API route auth, ownership, validation, and rate limiting", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetRateLimits();
+    process.env.GROQ_API_KEY = "dummy-groq-key";
+    process.env.HUGGINGFACE_API_KEY = "dummy-hf-key";
+  });
+
+  it("returns 401 across protected routes when signed out", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: null });
+
+    const { GET: getAgent, PATCH: patchAgent, DELETE: deleteAgent } = await import(
+      "@/app/api/agents/[id]/route"
+    );
+    const { POST: postChat } = await import("@/app/api/chat/route");
+    const { POST: postConversation } = await import(
+      "@/app/api/chat/conversations/route"
+    );
+    const { GET: getHistory } = await import("@/app/api/chat/history/route");
+    const { GET: getMessages } = await import("@/app/api/chat/messages/route");
+    const { GET: getDocs, DELETE: deleteDoc } = await import(
+      "@/app/api/knowledge/documents/route"
+    );
+    const { POST: postUpload } = await import(
+      "@/app/api/knowledge/upload/route"
+    );
+    const { POST: postProcess } = await import(
+      "@/app/api/knowledge/process/route"
+    );
+    const { POST: postEmbed } = await import("@/app/api/knowledge/embed/route");
+    const { POST: postSearch } = await import(
+      "@/app/api/knowledge/search/route"
+    );
+
+    const ctx = { params: Promise.resolve({ id: AGENT_ID }) };
+
+    expect((await getAgent(new Request("http://localhost"), ctx)).status).toBe(401);
+    expect(
+      (
+        await patchAgent(
+          new Request("http://localhost", {
+            method: "PATCH",
+            body: JSON.stringify({ name: "A", prompt: "P" }),
+          }),
+          ctx
+        )
+      ).status
+    ).toBe(401);
+    expect((await deleteAgent(new Request("http://localhost"), ctx)).status).toBe(401);
+    expect(
+      (
+        await postChat(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({
+              agentId: AGENT_ID,
+              conversationId: CONVERSATION_ID,
+              message: "Hello",
+            }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await postConversation(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ agentId: AGENT_ID }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await getHistory(
+          new Request(`http://localhost/api/chat/history?agentId=${AGENT_ID}`)
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await getMessages(
+          new Request(
+            `http://localhost/api/chat/messages?conversationId=${CONVERSATION_ID}`
+          )
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await getDocs(
+          new Request(
+            `http://localhost/api/knowledge/documents?agentId=${AGENT_ID}`
+          )
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await deleteDoc(
+          new Request(
+            `http://localhost/api/knowledge/documents?documentId=${DOCUMENT_ID}`,
+            { method: "DELETE" }
+          )
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await postUpload(
+          new Request("http://localhost", { method: "POST" })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await postProcess(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ documentId: DOCUMENT_ID }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await postEmbed(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ documentId: DOCUMENT_ID }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await postSearch(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ projectId: AGENT_ID, query: "test" }),
+          })
+        )
+      ).status
+    ).toBe(401);
+  });
+
+  it("returns 404 or 403 when accessing another user's agent or document", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: USER_ID } },
+      error: null,
+    });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === "projects") {
+        return makeQueryChain({
+          data: null,
+          error: { message: "Row not found" },
+        });
+      }
+      if (table === "conversations") {
+        return makeQueryChain({
+          data: {
+            id: CONVERSATION_ID,
+            project_id: AGENT_ID,
+            title: "Other Chat",
+            created_at: "2026-01-01T00:00:00Z",
+            updated_at: "2026-01-01T00:00:00Z",
+            projects: { id: AGENT_ID, user_id: OTHER_USER_ID },
+          },
+          error: null,
+        });
+      }
+      if (table === "knowledge_documents") {
+        return makeQueryChain({
+          data: {
+            id: DOCUMENT_ID,
+            project_id: AGENT_ID,
+            file_name: "secret.txt",
+            file_type: "text/plain",
+            file_path: `${OTHER_USER_ID}/${AGENT_ID}/secret.txt`,
+          },
+          error: null,
+        });
+      }
+      return makeQueryChain({ data: null, error: null });
+    });
+
+    const { GET: getAgent, PATCH: patchAgent, DELETE: deleteAgent } = await import(
+      "@/app/api/agents/[id]/route"
+    );
+    const { POST: postChat } = await import("@/app/api/chat/route");
+    const { GET: getMessages } = await import("@/app/api/chat/messages/route");
+    const { DELETE: deleteDoc } = await import(
+      "@/app/api/knowledge/documents/route"
+    );
+    const { POST: postProcess } = await import(
+      "@/app/api/knowledge/process/route"
+    );
+    const { POST: postEmbed } = await import("@/app/api/knowledge/embed/route");
+    const { POST: postSearch } = await import(
+      "@/app/api/knowledge/search/route"
+    );
+
+    const ctx = { params: Promise.resolve({ id: AGENT_ID }) };
+
+    expect((await getAgent(new Request("http://localhost"), ctx)).status).toBe(404);
+    expect(
+      (
+        await patchAgent(
+          new Request("http://localhost", {
+            method: "PATCH",
+            body: JSON.stringify({ name: "A", prompt: "P" }),
+          }),
+          ctx
+        )
+      ).status
+    ).toBe(404);
+    expect((await deleteAgent(new Request("http://localhost"), ctx)).status).toBe(404);
+    expect(
+      (
+        await postChat(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({
+              agentId: AGENT_ID,
+              conversationId: CONVERSATION_ID,
+              message: "Hello",
+            }),
+          })
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await getMessages(
+          new Request(
+            `http://localhost/api/chat/messages?conversationId=${CONVERSATION_ID}`
+          )
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await deleteDoc(
+          new Request(
+            `http://localhost/api/knowledge/documents?documentId=${DOCUMENT_ID}`,
+            { method: "DELETE" }
+          )
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await postProcess(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ documentId: DOCUMENT_ID }),
+          })
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await postEmbed(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ documentId: DOCUMENT_ID }),
+          })
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await postSearch(
+          new Request("http://localhost", {
+            method: "POST",
+            body: JSON.stringify({ projectId: AGENT_ID, query: "secret" }),
+          })
+        )
+      ).status
+    ).toBe(403);
+  });
+
+  it("validates UUIDs, message max length, and enforces 429 rate limits on POST /api/chat", async () => {
+    mockGetUser.mockResolvedValue({
+      data: { user: { id: USER_ID } },
+      error: null,
+    });
+    mockFrom.mockImplementation(() =>
+      makeQueryChain({ data: null, error: { message: "Not found" } })
+    );
+
+    const { POST: postChat } = await import("@/app/api/chat/route");
+
+    const invalidUuidRes = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: "not-a-uuid",
+          conversationId: CONVERSATION_ID,
+          message: "hi",
+        }),
+      })
+    );
+    expect(invalidUuidRes.status).toBe(400);
+
+    const longMessageRes = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          conversationId: CONVERSATION_ID,
+          message: "a".repeat(4001),
+        }),
+      })
+    );
+    expect(longMessageRes.status).toBe(400);
+
+    // Exhaust 30 chat requests (all 30 consume rate limit before 404 ownership check)
+    for (let i = 0; i < 28; i++) {
+      const res = await postChat(
+        new Request("http://localhost", {
+          method: "POST",
+          body: JSON.stringify({
+            agentId: AGENT_ID,
+            conversationId: CONVERSATION_ID,
+            message: "hi",
+          }),
+        })
+      );
+      expect(res.status).toBe(404);
+    }
+
+    const rateLimited = await postChat(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          conversationId: CONVERSATION_ID,
+          message: "hi",
+        }),
+      })
+    );
+    expect(rateLimited.status).toBe(429);
+    expect(Number(rateLimited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  });
+});
