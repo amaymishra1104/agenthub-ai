@@ -1,6 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type AgentConfigurationProps = {
   agentId: string;
@@ -15,14 +21,26 @@ export default function AgentConfiguration({
   initialDescription,
   initialPrompt,
 }: AgentConfigurationProps) {
+  const router = useRouter();
+
+  const [savedValues, setSavedValues] = useState({
+    name: initialName,
+    description: initialDescription,
+    prompt: initialPrompt,
+  });
+
   const [name, setName] = useState(initialName);
-  const [description, setDescription] =
-    useState(initialDescription);
+  const [description, setDescription] = useState(initialDescription);
   const [prompt, setPrompt] = useState(initialPrompt);
 
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  const hasUnsavedChanges =
+    name !== savedValues.name ||
+    description !== savedValues.description ||
+    prompt !== savedValues.prompt;
 
   async function handleSave() {
     setSaving(true);
@@ -30,37 +48,35 @@ export default function AgentConfiguration({
     setError("");
 
     try {
-      const response = await fetch(
-        `/api/agents/${agentId}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name,
-            description,
-            prompt,
-          }),
-        }
-      );
+      const response = await fetch(`/api/agents/${agentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          description,
+          prompt,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error ||
-            "Failed to save agent configuration."
-        );
+        throw new Error(data.error || "Failed to save agent configuration.");
       }
 
-      setMessage("Agent configuration saved successfully.");
+      setSavedValues({ name, description, prompt });
+      setMessage("Agent configuration saved.");
+      toast.success("Instructions saved.");
+      router.refresh();
     } catch (err) {
-      setError(
+      const errMsg =
         err instanceof Error
           ? err.message
-          : "Failed to save agent configuration."
-      );
+          : "Failed to save agent configuration.";
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSaving(false);
     }
@@ -68,131 +84,109 @@ export default function AgentConfiguration({
 
   return (
     <section className="rounded-xl border border-border bg-card p-6 shadow-sm">
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">
-          Agent Configuration
-        </h2>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-lg font-semibold text-foreground">
+            Instructions
+          </h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            Define your agent&apos;s identity, scope, and tone for generated
+            replies.
+          </p>
+        </div>
 
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          Configure your agent&apos;s identity and behavior.
-          These instructions are used when generating
-          responses.
-        </p>
+        {hasUnsavedChanges && (
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-citation-border bg-citation px-2.5 py-1 text-xs font-medium text-citation-foreground">
+            Unsaved changes
+          </span>
+        )}
       </div>
 
-      <div className="mt-6 space-y-6">
-        {/* Agent Name */}
-
-        <div>
-          <label
-            htmlFor="agent-name"
-            className="block text-sm font-medium text-foreground"
-          >
-            Agent Name
-          </label>
-
-          <input
+      <div className="mt-6 space-y-5">
+        <div className="space-y-1.5">
+          <Label htmlFor="agent-name" className="text-sm font-medium">
+            Agent name
+          </Label>
+          <Input
             id="agent-name"
             type="text"
             value={name}
-            onChange={(event) =>
-              setName(event.target.value)
-            }
+            onChange={(event) => setName(event.target.value)}
             placeholder="e.g. Customer Support Agent"
-            className="mt-2 w-full rounded-md border border-input bg-background px-4 py-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+            className="h-11 bg-background text-sm"
           />
         </div>
 
-        {/* Description */}
-
-        <div>
-          <label
-            htmlFor="agent-description"
-            className="block text-sm font-medium text-foreground"
-          >
+        <div className="space-y-1.5">
+          <Label htmlFor="agent-description" className="text-sm font-medium">
             Description
-          </label>
-
-          <textarea
+          </Label>
+          <Textarea
             id="agent-description"
             value={description}
-            onChange={(event) =>
-              setDescription(event.target.value)
-            }
+            onChange={(event) => setDescription(event.target.value)}
             placeholder="Describe what this agent does."
             rows={3}
-            className="mt-2 w-full resize-y rounded-md border border-input bg-background px-4 py-3 text-sm leading-6 text-foreground outline-none transition placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+            className="bg-background text-sm leading-relaxed"
           />
         </div>
 
-        {/* System Instructions */}
-
-        <div>
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-4">
-            <label
-              htmlFor="agent-prompt"
-              className="block text-sm font-medium text-foreground"
-            >
-              System Instructions
-            </label>
-
-            <span className="text-xs text-muted-foreground">
-              {prompt.length} characters
+            <Label htmlFor="agent-prompt" className="text-sm font-medium">
+              System instructions
+            </Label>
+            <span className="font-mono text-xs text-muted-foreground">
+              {prompt.length} chars
             </span>
           </div>
 
-          <textarea
+          <Textarea
             id="agent-prompt"
             value={prompt}
-            onChange={(event) =>
-              setPrompt(event.target.value)
-            }
-            placeholder={`Example:
-
-You are a helpful customer support agent.
-
-Use the provided knowledge base when answering
-company-specific questions.
-
-If the required information is not available,
-clearly say that you do not have the information.
-Do not invent company-specific facts.`}
+            onChange={(event) => setPrompt(event.target.value)}
+            placeholder={`Example:\n\nYou are a helpful customer support agent.\n\nUse the provided knowledge base when answering company-specific questions.`}
             rows={10}
-            className="mt-2 w-full resize-y rounded-md border border-input bg-background px-4 py-3 font-mono text-sm leading-6 text-foreground outline-none transition placeholder:font-sans placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+            className="bg-background font-mono text-sm leading-relaxed placeholder:font-sans"
           />
 
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            These instructions define the role, behavior,
-            tone, and rules of your AI agent.
+          <p className="text-xs leading-5 text-muted-foreground">
+            These instructions are prepended to retrieved document context
+            during chat.
           </p>
         </div>
       </div>
 
-      {/* Status */}
+      <div aria-live="polite" className="mt-5">
+        {(message || error) && (
+          <div
+            role={error ? "alert" : "status"}
+            className={`rounded-md border px-4 py-3 text-sm ${
+              error
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : "border-primary/30 bg-primary/10 text-primary"
+            }`}
+          >
+            {error || message}
+          </div>
+        )}
+      </div>
 
-      {(message || error) && (
-        <div
-          className={`mt-5 rounded-md border px-4 py-3 text-sm ${
-            error
-              ? "border-destructive/30 bg-destructive/10 text-destructive"
-              : "border-primary/30 bg-primary/10 text-primary"
-          }`}
-        >
-          {error || message}
-        </div>
-      )}
+      <div className="mt-6 flex items-center justify-between gap-4 border-t border-border pt-5">
+        <p className="text-xs text-muted-foreground">
+          {hasUnsavedChanges
+            ? "Save your changes before testing in chat."
+            : "All changes saved."}
+        </p>
 
-      {/* Save */}
-
-      <div className="mt-6 flex justify-end border-t border-border pt-5">
-        <button
+        <Button
           type="button"
           onClick={handleSave}
-          disabled={saving}
-          className="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={saving || !hasUnsavedChanges}
+          className="min-h-11 px-5 text-sm"
         >
-          {saving ? "Saving..." : "Save Changes"}
-        </button>
+          {saving ? "Saving..." : "Save changes"}
+        </Button>
       </div>
     </section>
   );
