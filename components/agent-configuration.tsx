@@ -112,7 +112,7 @@ export default function AgentConfiguration({
             type="text"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="e.g. Customer Support Agent"
+            placeholder="e.g. Policy Handbook Assistant"
             className="h-11 bg-background text-sm"
           />
         </div>
@@ -145,7 +145,7 @@ export default function AgentConfiguration({
             id="agent-prompt"
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
-            placeholder={`Example:\n\nYou are a helpful customer support agent.\n\nUse the provided knowledge base when answering company-specific questions.`}
+            placeholder={`Example:\n\nYou are a helpful assistant answering from my uploaded knowledge base.\n\nCite only facts present in the retrieved documents.`}
             rows={10}
             className="bg-background font-mono text-sm leading-relaxed placeholder:font-sans"
           />

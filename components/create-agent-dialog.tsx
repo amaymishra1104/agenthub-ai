@@ -156,7 +156,7 @@ export default function CreateAgentDialog({
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Customer Support Agent"
+              placeholder="Policy Handbook Assistant"
               disabled={loading}
               className="h-11 bg-background text-sm"
             />
@@ -171,7 +171,7 @@ export default function CreateAgentDialog({
               type="text"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Answers customer questions from store policies"
+              placeholder="Helps me look up answers from uploaded policy and handbook files"
               disabled={loading}
               className="h-11 bg-background text-sm"
             />
@@ -185,7 +185,7 @@ export default function CreateAgentDialog({
               id="create-agent-prompt"
               value={systemPrompt}
               onChange={(event) => setSystemPrompt(event.target.value)}
-              placeholder="You are a helpful customer support agent..."
+              placeholder="You are a helpful assistant that answers from uploaded documents..."
               rows={5}
               disabled={loading}
               className="bg-background text-sm leading-relaxed"

@@ -24,7 +24,7 @@ const STEPS = [
     number: "03",
     title: "Chat and check sources",
     description:
-      "Ask questions in your workspace chat. Retrieval matches the top 5 relevant chunks above a 0.45 similarity threshold and cites the source documents.",
+      "Ask questions as the signed-in workspace owner. Retrieval matches the top 5 relevant chunks above a 0.45 similarity threshold and cites the source documents.",
   },
 ] as const;
 
@@ -37,7 +37,7 @@ const PRIVACY_ITEMS = [
   {
     title: "Per-user ownership enforcement",
     detail:
-      "Route handlers and Postgres Row Level Security policies restrict agents, documents, chunks, and conversations to the owning account.",
+      "Route handlers and Postgres Row Level Security policies restrict agents, documents, chunks, and chat conversations strictly to the signed-in owner account.",
   },
   {
     title: "Per-user sliding-window rate limits",
@@ -90,7 +90,7 @@ export default async function LandingPage() {
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8">
             <div className="space-y-6 lg:col-span-6">
               <h1 className="font-heading text-4xl font-bold tracking-tight text-foreground sm:text-5xl sm:leading-[1.08]">
-                Answers your customers can check.
+                Answers that show their sources.
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
