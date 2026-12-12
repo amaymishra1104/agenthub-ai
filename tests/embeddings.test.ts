@@ -53,7 +53,14 @@ describe("generateEmbedding (local ONNX pipeline)", () => {
     expect(mockPipeline).toHaveBeenCalledWith(
       "feature-extraction",
       "Xenova/all-MiniLM-L6-v2",
-      expect.objectContaining({ dtype: "q8" })
+      expect.objectContaining({
+        dtype: "q8",
+        session_options: {
+          intraOpNumThreads: 1,
+          enableCpuMemArena: false,
+          enableMemPattern: false,
+        },
+      })
     );
     expect(mockExtractor).toHaveBeenCalledWith("Hello world", {
       pooling: "mean",
@@ -105,6 +112,21 @@ describe("generateEmbedding (local ONNX pipeline)", () => {
       expect.objectContaining({ dtype: "fp32" })
     );
     expect(maxConcurrentCalls).toBe(1);
+  });
+
+  it("shares the singleton pipeline between preloadEmbeddingModel and generateEmbedding", async () => {
+    mockExtractor.mockResolvedValue({
+      data: makeUnitVector(EMBEDDING_DIM),
+    });
+
+    const { preloadEmbeddingModel, generateEmbedding } = await import(
+      "@/lib/embeddings"
+    );
+    await preloadEmbeddingModel();
+    const vec = await generateEmbedding("Preloaded request");
+
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+    expect(vec).toHaveLength(EMBEDDING_DIM);
   });
 
   it("supports optional EMBEDDING_PROVIDER=hf mode", async () => {

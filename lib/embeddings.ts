@@ -1,11 +1,9 @@
 import os from "os";
 import path from "path";
-import { InferenceClient } from "@huggingface/inference";
-import {
-  env,
-  pipeline,
-  type DataType,
-  type FeatureExtractionPipeline,
+import type { InferenceClient } from "@huggingface/inference";
+import type {
+  DataType,
+  FeatureExtractionPipeline,
 } from "@huggingface/transformers";
 import { logger } from "@/lib/logger";
 import {
@@ -15,9 +13,38 @@ import {
   LOCAL_EMBEDDING_MODEL,
 } from "@/lib/rag/config";
 
-let hfClient: InferenceClient | null = null;
-let localPipelinePromise: Promise<FeatureExtractionPipeline> | null = null;
-let embeddingQueue: Promise<void> = Promise.resolve();
+export type LocalSessionOptions = {
+  intraOpNumThreads: number;
+  enableCpuMemArena: boolean;
+  enableMemPattern: boolean;
+};
+
+export const LOCAL_SESSION_OPTIONS: Readonly<LocalSessionOptions> = {
+  intraOpNumThreads: 1,
+  enableCpuMemArena: false,
+  enableMemPattern: false,
+};
+
+type EmbeddingSingletonState = {
+  hfClient: InferenceClient | null;
+  localPipelinePromise: Promise<FeatureExtractionPipeline> | null;
+  embeddingQueue: Promise<void>;
+};
+
+const globalForEmbeddings = globalThis as typeof globalThis & {
+  __agenthubEmbeddingState?: EmbeddingSingletonState;
+};
+
+function getEmbeddingState(): EmbeddingSingletonState {
+  if (!globalForEmbeddings.__agenthubEmbeddingState) {
+    globalForEmbeddings.__agenthubEmbeddingState = {
+      hfClient: null,
+      localPipelinePromise: null,
+      embeddingQueue: Promise.resolve(),
+    };
+  }
+  return globalForEmbeddings.__agenthubEmbeddingState;
+}
 
 function getCacheDirectory(): string {
   if (process.platform === "win32") {
@@ -50,6 +77,18 @@ function resolveEmbeddingDtype(): DataType {
   return DEFAULT_EMBEDDING_DTYPE;
 }
 
+export function getEffectiveSessionOptions(): {
+  dtype: DataType;
+  cacheDir: string;
+  sessionOptions: LocalSessionOptions;
+} {
+  return {
+    dtype: resolveEmbeddingDtype(),
+    cacheDir: getCacheDirectory(),
+    sessionOptions: { ...LOCAL_SESSION_OPTIONS },
+  };
+}
+
 function getEmbeddingProvider(): "local" | "hf" {
   const provider = (process.env.EMBEDDING_PROVIDER || "local")
     .trim()
@@ -58,17 +97,19 @@ function getEmbeddingProvider(): "local" | "hf" {
 }
 
 function runSerialized<T>(task: () => Promise<T>): Promise<T> {
-  const result = embeddingQueue.then(task, task);
-  embeddingQueue = result.then(
+  const state = getEmbeddingState();
+  const result = state.embeddingQueue.then(task, task);
+  state.embeddingQueue = result.then(
     () => undefined,
     () => undefined
   );
   return result;
 }
 
-function getHuggingFaceClient(): InferenceClient {
-  if (hfClient) {
-    return hfClient;
+async function getHuggingFaceClient(): Promise<InferenceClient> {
+  const state = getEmbeddingState();
+  if (state.hfClient) {
+    return state.hfClient;
   }
 
   const token = process.env.HUGGINGFACE_API_KEY;
@@ -76,32 +117,40 @@ function getHuggingFaceClient(): InferenceClient {
     throw new Error("HUGGINGFACE_API_KEY is not configured.");
   }
 
-  hfClient = new InferenceClient(token);
-  return hfClient;
+  const { InferenceClient } = await import("@huggingface/inference");
+  state.hfClient = new InferenceClient(token);
+  return state.hfClient;
 }
 
 async function getLocalPipeline(): Promise<FeatureExtractionPipeline> {
-  if (!localPipelinePromise) {
-    const cacheDir = getCacheDirectory();
-    const dtype = resolveEmbeddingDtype();
-    env.cacheDir = cacheDir;
+  const state = getEmbeddingState();
+
+  if (!state.localPipelinePromise) {
+    const { cacheDir, dtype, sessionOptions } = getEffectiveSessionOptions();
 
     logger.debug("[Embeddings] Loading local embedding pipeline", {
       model: LOCAL_EMBEDDING_MODEL,
       dtype,
       cacheDir,
+      sessionOptions,
     });
 
-    localPipelinePromise = pipeline("feature-extraction", LOCAL_EMBEDDING_MODEL, {
-      dtype,
-      cache_dir: cacheDir,
-    }).catch((error) => {
-      localPipelinePromise = null;
-      throw error;
-    });
+    state.localPipelinePromise = import("@huggingface/transformers")
+      .then(({ env, pipeline }) => {
+        env.cacheDir = cacheDir;
+        return pipeline("feature-extraction", LOCAL_EMBEDDING_MODEL, {
+          dtype,
+          cache_dir: cacheDir,
+          session_options: sessionOptions,
+        });
+      })
+      .catch((error) => {
+        state.localPipelinePromise = null;
+        throw error;
+      });
   }
 
-  return localPipelinePromise;
+  return state.localPipelinePromise;
 }
 
 function extractVectorFromTensor(output: unknown): number[] {
@@ -157,7 +206,7 @@ async function generateLocalEmbedding(text: string): Promise<number[]> {
 }
 
 async function generateHuggingFaceApiEmbedding(text: string): Promise<number[]> {
-  const hf = getHuggingFaceClient();
+  const hf = await getHuggingFaceClient();
 
   logger.debug("[Embeddings] Generating embedding using Hugging Face API");
 
@@ -188,9 +237,11 @@ export async function preloadEmbeddingModel(): Promise<void> {
 }
 
 export function resetEmbeddingsStateForTests(): void {
-  localPipelinePromise = null;
-  hfClient = null;
-  embeddingQueue = Promise.resolve();
+  globalForEmbeddings.__agenthubEmbeddingState = {
+    hfClient: null,
+    localPipelinePromise: null,
+    embeddingQueue: Promise.resolve(),
+  };
 }
 
 export async function generateEmbedding(text: string): Promise<number[]> {
