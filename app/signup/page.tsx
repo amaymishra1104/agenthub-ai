@@ -1,377 +1,189 @@
 "use client";
 
-import {
-  FormEvent,
-  useState,
-} from "react";
+import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/client";
+import { AuthSplitShell } from "@/components/auth-split-shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 type SupabaseLikeError = {
   message?: string;
   code?: string;
 };
 
-function getErrorDetails(
-  error: unknown
-): {
+function getErrorDetails(error: unknown): {
   normalizedMessage: string;
   code: string;
 } {
-  const maybeError =
-    error as SupabaseLikeError;
-
-  const message =
-    error instanceof Error
-      ? error.message
-      : String(error);
+  const maybeError = error as SupabaseLikeError;
+  const message = error instanceof Error ? error.message : String(error);
 
   return {
-    normalizedMessage:
-      message.toLowerCase(),
+    normalizedMessage: message.toLowerCase(),
     code:
-      typeof maybeError?.code ===
-      "string"
+      typeof maybeError?.code === "string"
         ? maybeError.code.toLowerCase()
         : "",
   };
 }
 
-function shouldAttemptSignupFallback(
-  error: unknown
-): boolean {
-  const {
-    normalizedMessage,
-    code,
-  } = getErrorDetails(error);
+function shouldAttemptSignupFallback(error: unknown): boolean {
+  const { normalizedMessage, code } = getErrorDetails(error);
 
   return (
-    normalizedMessage.includes(
-      "error sending confirmation email"
-    ) ||
-    normalizedMessage.includes(
-      "confirmation email"
-    ) ||
-    normalizedMessage.includes(
-      "redirect"
-    ) ||
+    normalizedMessage.includes("error sending confirmation email") ||
+    normalizedMessage.includes("confirmation email") ||
+    normalizedMessage.includes("redirect") ||
     code === "redirect_url_not_allowed"
   );
 }
 
-function isAlreadyRegisteredError(
-  error: unknown
-): boolean {
-  const {
-    normalizedMessage,
-  } = getErrorDetails(error);
+function isAlreadyRegisteredError(error: unknown): boolean {
+  const { normalizedMessage } = getErrorDetails(error);
 
   return (
-    normalizedMessage.includes(
-      "user already registered"
-    ) ||
-    normalizedMessage.includes(
-      "already registered"
-    )
+    normalizedMessage.includes("user already registered") ||
+    normalizedMessage.includes("already registered")
   );
 }
 
 function resolveEmailRedirectTo(): string {
-  const configuredRedirect =
-    process.env
-      .NEXT_PUBLIC_AUTH_REDIRECT_TO;
+  const configuredRedirect = process.env.NEXT_PUBLIC_AUTH_REDIRECT_TO;
 
   if (configuredRedirect) {
     return configuredRedirect;
   }
 
-  // Always use the Render URL in production or if requested
-  return `https://agenthub-ai-ujxo.onrender.com/auth/confirm`;
+  return "https://agenthub-ai-ujxo.onrender.com/auth/confirm";
 }
 
-function getSignupErrorMessage(
-  error: unknown
-): string {
-  const message =
-    error instanceof Error
-      ? error.message
-      : String(error);
-
-  const normalized =
-    message.toLowerCase();
-
-  // ========================================
-  // EMAIL RATE LIMIT
-  // ========================================
+function getSignupErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const normalized = message.toLowerCase();
 
   if (
-    normalized.includes(
-      "rate limit"
-    ) ||
-    normalized.includes(
-      "too many requests"
-    ) ||
-    normalized.includes(
-      "email rate limit"
-    ) ||
-    normalized.includes(
-      "over_email_send_rate_limit"
-    ) ||
-    normalized.includes(
-      "email rate limit exceeded"
-    )
+    normalized.includes("rate limit") ||
+    normalized.includes("too many requests") ||
+    normalized.includes("email rate limit") ||
+    normalized.includes("over_email_send_rate_limit") ||
+    normalized.includes("email rate limit exceeded")
   ) {
     return "Too many confirmation emails have been requested recently. Please wait a while before trying again.";
   }
 
-  // ========================================
-  // EMAIL DELIVERY
-  // ========================================
-
   if (
-    normalized.includes(
-      "error sending confirmation email"
-    ) ||
-    normalized.includes(
-      "confirmation email"
-    ) ||
-    normalized.includes(
-      "email provider"
-    )
+    normalized.includes("error sending confirmation email") ||
+    normalized.includes("confirmation email") ||
+    normalized.includes("email provider")
   ) {
     return "We could not send a confirmation email right now. Please try again in a moment. If this keeps happening, ask support to check Supabase Auth email/SMTP settings.";
   }
 
-  // ========================================
-  // EXISTING USER
-  // ========================================
-
   if (
-    normalized.includes(
-      "user already registered"
-    ) ||
-    normalized.includes(
-      "already registered"
-    )
+    normalized.includes("user already registered") ||
+    normalized.includes("already registered")
   ) {
     return "An account with this email already exists. Please log in instead.";
   }
 
-  // ========================================
-  // INVALID EMAIL
-  // ========================================
-
-  if (
-    normalized.includes(
-      "invalid email"
-    )
-  ) {
+  if (normalized.includes("invalid email")) {
     return "Please enter a valid email address.";
   }
 
-  // ========================================
-  // PASSWORD
-  // ========================================
-
-  if (
-    normalized.includes(
-      "password"
-    ) &&
-    normalized.includes(
-      "weak"
-    )
-  ) {
+  if (normalized.includes("password") && normalized.includes("weak")) {
     return "Please choose a stronger password.";
   }
-
-  // ========================================
-  // FALLBACK
-  // ========================================
 
   return "Unable to create your account. Please try again.";
 }
 
 export default function SignupPage() {
   const router = useRouter();
+  const supabase = createClient();
 
-  const supabase =
-    createClient();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const [
-    email,
-    setEmail,
-  ] = useState("");
-
-  const [
-    password,
-    setPassword,
-  ] = useState("");
-
-  const [
-    confirmPassword,
-    setConfirmPassword,
-  ] = useState("");
-
-  const [
-    loading,
-    setLoading,
-  ] = useState(false);
-
-  const [
-    errorMessage,
-    setErrorMessage,
-  ] = useState("");
-
-  const [
-    successMessage,
-    setSuccessMessage,
-  ] = useState("");
-
-  async function handleSignup(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function handleSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    // ======================================
-    // RESET MESSAGES
-    // ======================================
 
     setErrorMessage("");
     setSuccessMessage("");
-
-    // ======================================
-    // PREVENT DUPLICATE REQUESTS
-    // ======================================
 
     if (loading) {
       return;
     }
 
-    // ======================================
-    // VALIDATION
-    // ======================================
+    const trimmedEmail = email.trim();
 
-    const trimmedEmail =
-      email.trim();
-
-    if (
-      !trimmedEmail ||
-      !password ||
-      !confirmPassword
-    ) {
-      setErrorMessage(
-        "Please fill in all fields."
-      );
+    if (!trimmedEmail || !password || !confirmPassword) {
+      setErrorMessage("Please fill in all fields.");
       return;
     }
 
     if (password.length < 6) {
-      setErrorMessage(
-        "Password must be at least 6 characters long."
-      );
+      setErrorMessage("Password must be at least 6 characters long.");
       return;
     }
 
-    if (
-      password !==
-      confirmPassword
-    ) {
-      setErrorMessage(
-        "Passwords do not match."
-      );
+    if (password !== confirmPassword) {
+      setErrorMessage("Passwords do not match.");
       return;
     }
 
-    // Basic email validation
-    const emailPattern =
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (
-      !emailPattern.test(
-        trimmedEmail
-      )
-    ) {
-      setErrorMessage(
-        "Please enter a valid email address."
-      );
+    if (!emailPattern.test(trimmedEmail)) {
+      setErrorMessage("Please enter a valid email address.");
       return;
     }
-
-    // ======================================
-    // SIGNUP
-    // ======================================
 
     setLoading(true);
 
     try {
-      const emailRedirectTo =
-        resolveEmailRedirectTo();
+      const emailRedirectTo = resolveEmailRedirectTo();
 
-      let {
-        data,
-        error,
-      } =
-        await supabase.auth.signUp(
-          {
-            email:
-              trimmedEmail,
-            password,
-            options: {
-              emailRedirectTo:
-                emailRedirectTo,
-            },
-          }
-        );
+      let { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          emailRedirectTo,
+        },
+      });
 
-      if (
-        error &&
-        shouldAttemptSignupFallback(
-          error
-        )
-      ) {
+      if (error && shouldAttemptSignupFallback(error)) {
         logger.warn(
           "Primary signup failed. Retrying without custom redirect URL",
           { code: getErrorDetails(error).code }
         );
 
-        const fallbackSignupResult =
-          await supabase.auth.signUp(
-            {
-              email:
-                trimmedEmail,
-              password,
-              options: {
-                emailRedirectTo:
-                  emailRedirectTo,
-              },
-            }
-          );
+        const fallbackSignupResult = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            emailRedirectTo,
+          },
+        });
 
-        data =
-          fallbackSignupResult.data;
-        error =
-          fallbackSignupResult.error;
+        data = fallbackSignupResult.data;
+        error = fallbackSignupResult.error;
 
-        if (
-          error &&
-          isAlreadyRegisteredError(
-            error
-          )
-        ) {
-          const {
-            error:
-              resendError,
-          } =
-            await supabase.auth.resend(
-              {
-                type:
-                  "signup",
-                email:
-                  trimmedEmail,
-              }
-            );
+        if (error && isAlreadyRegisteredError(error)) {
+          const { error: resendError } = await supabase.auth.resend({
+            type: "signup",
+            email: trimmedEmail,
+          });
 
           if (!resendError) {
             setSuccessMessage(
@@ -384,249 +196,173 @@ export default function SignupPage() {
             return;
           }
 
-          logger.error(
-            "Resend confirmation error",
-            resendError
-          );
+          logger.error("Resend confirmation error", resendError);
         }
       }
 
       if (error) {
-        logger.error(
-          "Supabase signup error",
-          error
-        );
-
+        logger.error("Supabase signup error", error);
         throw error;
       }
 
-      // ====================================
-      // SESSION CREATED
-      // ====================================
-
       if (data.session) {
-        setSuccessMessage(
-          "Account created successfully. Redirecting..."
-        );
+        setSuccessMessage("Account created successfully. Redirecting...");
 
-        router.push(
-          "/dashboard"
-        );
-
+        router.push("/dashboard");
         router.refresh();
 
         return;
       }
 
-      // ====================================
-      // EMAIL CONFIRMATION REQUIRED
-      // ====================================
-
       setSuccessMessage(
         "Account created successfully. Please check your email and click the confirmation link."
       );
 
-      // Clear passwords after successful
-      // account creation.
       setPassword("");
       setConfirmPassword("");
-
     } catch (error) {
       logger.error("Signup error", error);
-
-      setErrorMessage(
-        getSignupErrorMessage(
-          error
-        )
-      );
+      setErrorMessage(getSignupErrorMessage(error));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-6">
-
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 shadow-sm">
-
-        {/* ==================================
-            HEADER
-        ================================== */}
-
-        <div className="mb-8 text-center">
-
-          <h1 className="text-3xl font-bold text-foreground">
-            Create Account
+    <AuthSplitShell>
+      <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div className="mb-7">
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Create account
           </h1>
-
-          <p className="mt-2 text-sm text-muted-foreground">
-            Create your AgentHub account.
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Create your AgentHub account to build agents from your documents.
           </p>
-
         </div>
 
-        {/* ==================================
-            FORM
-        ================================== */}
-
-        <form
-          onSubmit={
-            handleSignup
-          }
-          className="space-y-5"
-        >
-
-          {/* EMAIL */}
-
-          <div>
-
-            <label
-              htmlFor="signup-email"
-              className="block text-sm font-medium text-foreground"
-            >
+        <form onSubmit={handleSignup} className="space-y-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="signup-email" className="text-sm font-medium">
               Email
-            </label>
-
-            <input
+            </Label>
+            <Input
               id="signup-email"
               type="email"
               value={email}
-              onChange={(
-                event
-              ) =>
-                setEmail(
-                  event.target.value
-                )
-              }
+              onChange={(event) => setEmail(event.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
               disabled={loading}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:bg-muted"
+              className="h-11 bg-background text-sm"
             />
-
           </div>
 
-          {/* PASSWORD */}
-
-          <div>
-
-            <label
-              htmlFor="signup-password"
-              className="block text-sm font-medium text-foreground"
-            >
+          <div className="space-y-1.5">
+            <Label htmlFor="signup-password" className="text-sm font-medium">
               Password
-            </label>
-
-            <input
-              id="signup-password"
-              type="password"
-              value={password}
-              onChange={(
-                event
-              ) =>
-                setPassword(
-                  event.target.value
-                )
-              }
-              placeholder="Create a password"
-              autoComplete="new-password"
-              disabled={loading}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:bg-muted"
-            />
-
-            <p className="mt-1 text-xs text-muted-foreground">
+            </Label>
+            <div className="relative">
+              <Input
+                id="signup-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Create a password"
+                autoComplete="new-password"
+                disabled={loading}
+                className="h-11 bg-background pr-11 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((current) => !current)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-r-md text-muted-foreground transition hover:text-foreground"
+              >
+                {showPassword ? (
+                  <EyeOff size={16} strokeWidth={1.75} />
+                ) : (
+                  <Eye size={16} strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground">
               Minimum 6 characters.
             </p>
-
           </div>
 
-          {/* CONFIRM PASSWORD */}
-
-          <div>
-
-            <label
-              htmlFor="confirm-password"
-              className="block text-sm font-medium text-foreground"
-            >
-              Confirm Password
-            </label>
-
-            <input
-              id="confirm-password"
-              type="password"
-              value={
-                confirmPassword
-              }
-              onChange={(
-                event
-              ) =>
-                setConfirmPassword(
-                  event.target.value
-                )
-              }
-              placeholder="Confirm your password"
-              autoComplete="new-password"
-              disabled={loading}
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-2 focus:ring-ring/30 disabled:bg-muted"
-            />
-
+          <div className="space-y-1.5">
+            <Label htmlFor="confirm-password" className="text-sm font-medium">
+              Confirm password
+            </Label>
+            <div className="relative">
+              <Input
+                id="confirm-password"
+                type={showConfirmPassword ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Confirm your password"
+                autoComplete="new-password"
+                disabled={loading}
+                className="h-11 bg-background pr-11 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((current) => !current)}
+                aria-label={
+                  showConfirmPassword
+                    ? "Hide confirm password"
+                    : "Show confirm password"
+                }
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-r-md text-muted-foreground transition hover:text-foreground"
+              >
+                {showConfirmPassword ? (
+                  <EyeOff size={16} strokeWidth={1.75} />
+                ) : (
+                  <Eye size={16} strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
           </div>
 
-          {/* ERROR */}
+          <div aria-live="polite" className="space-y-2">
+            {errorMessage && (
+              <div
+                role="alert"
+                className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm leading-5 text-destructive"
+              >
+                {errorMessage}
+              </div>
+            )}
 
-          {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm leading-5 text-destructive"
-            >
-              {errorMessage}
-            </div>
-          )}
+            {successMessage && (
+              <div
+                role="status"
+                className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm leading-5 text-primary"
+              >
+                {successMessage}
+              </div>
+            )}
+          </div>
 
-          {/* SUCCESS */}
-
-          {successMessage && (
-            <div
-              role="status"
-              className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm leading-5 text-primary"
-            >
-              {successMessage}
-            </div>
-          )}
-
-          {/* SUBMIT */}
-
-          <button
+          <Button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-11 w-full text-sm"
           >
-            {loading
-              ? "Creating account..."
-              : "Create Account"}
-          </button>
-
+            {loading ? "Creating account..." : "Create account"}
+          </Button>
         </form>
 
-        {/* ==================================
-            LOGIN LINK
-        ================================== */}
-
         <div className="mt-6 text-center text-sm text-muted-foreground">
-
           Already have an account?{" "}
-
           <Link
             href="/login"
-            className="font-medium text-foreground underline underline-offset-4"
+            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
           >
-            Login
+            Log in
           </Link>
-
         </div>
-
       </div>
-
-    </main>
+    </AuthSplitShell>
   );
 }
