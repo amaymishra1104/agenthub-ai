@@ -37,7 +37,7 @@ flowchart LR
 - `lib/validation.ts`: Zod schemas for UUIDs, chat payloads (`message` <= `4,000` chars), agent settings, document IDs, and search queries.
 - `lib/logger.ts`: Structured logger suppressing `debug` and `warn` in production and redacting sensitive metadata keys.
 - `proxy.ts`: Supabase SSR session cookie helper (`updateSession`).
-- `supabase/migrations/`: Baseline schema (`20261212000001_baseline.sql`) and proposed RLS additions (`20261212000002_proposed_rls.sql`).
+- `supabase/migrations/`: Baseline schema (`20261212000001_baseline.sql`), storage bucket and folder-scoped policies (`20261212000002_storage_bucket_and_policies.sql`), and live `messages` DELETE policy + foreign-key indexes (`20261212000003_messages_delete_policy_and_indexes.sql`).
 
 ## 4. Chat Request Lifecycle (`POST /api/chat`)
 
@@ -71,17 +71,30 @@ sequenceDiagram
 
 ## 5. Database Schema & Migrations
 
-The live schema defined in [`supabase/migrations/20261212000001_baseline.sql`](../supabase/migrations/20261212000001_baseline.sql) contains:
+The live database schema is captured across three migrations in `supabase/migrations/`:
 
-- **Tables:** `profiles`, `projects`, `prompts`, `conversations`, `messages`, `knowledge_documents`, `knowledge_chunks` (`embedding vector(384)`).
-- **Indexes:** Primary keys on all tables, `btree` indexes on foreign keys (`knowledge_documents.project_id`, `knowledge_chunks.document_id`, `knowledge_chunks.project_id`), and `ivfflat (embedding vector_cosine_ops) WITH (lists = '100')`.
-- **RPC:** `public.match_knowledge_chunks(query_embedding vector, match_project_id uuid, match_count integer DEFAULT 5)` (`LANGUAGE sql STABLE`, invoker rights).
-- **RLS:** Enabled on all 7 tables with `authenticated` owner-only policies.
-- **Proposed additions (not yet applied):** [`supabase/migrations/20261212000002_proposed_rls.sql`](../supabase/migrations/20261212000002_proposed_rls.sql) adds `DELETE` on `messages`, `INSERT` on `profiles`, and `UPDATE` on `knowledge_documents`.
+- [`20261212000001_baseline.sql`](../supabase/migrations/20261212000001_baseline.sql):
+  - **Tables:** `profiles`, `projects`, `prompts`, `conversations`, `messages`, `knowledge_documents`, `knowledge_chunks` (`embedding vector(384)`).
+  - **Triggers & RPC:** `on_auth_user_created` calling `public.handle_new_user()`, and `public.match_knowledge_chunks(query_embedding vector, match_project_id uuid, match_count integer DEFAULT 5)` (`LANGUAGE sql STABLE`, invoker rights).
+  - **Indexes:** Primary keys on all tables, `btree` indexes on `knowledge_documents(project_id)`, `knowledge_chunks(document_id)`, and `knowledge_chunks(project_id)`, plus `ivfflat (embedding vector_cosine_ops) WITH (lists = '100')`.
+  - **RLS:** Enabled on all 7 tables with `authenticated` owner-only policies.
+- [`20261212000002_storage_bucket_and_policies.sql`](../supabase/migrations/20261212000002_storage_bucket_and_policies.sql):
+  - **Storage:** Private `knowledge-base` bucket (`public = false`) with folder-scoped `INSERT`, `SELECT`, and `DELETE` policies on `storage.objects` checking `bucket_id = 'knowledge-base'` and `(storage.foldername(name))[1] = (select auth.uid()::text)`.
+- [`20261212000003_messages_delete_policy_and_indexes.sql`](../supabase/migrations/20261212000003_messages_delete_policy_and_indexes.sql) *(applied to live database)*:
+  - **RLS:** Owner-only `DELETE` policy on `public.messages` scoped through `conversations` and `projects`.
+  - **Indexes:** `btree` indexes on `projects(user_id)`, `prompts(project_id)`, `conversations(project_id)`, and `messages(conversation_id)`.
 
 ## 6. Security Controls & Trade-Offs
 
 - **Defense-in-depth authorization:** Route handlers verify `auth.getUser()` and `projects.user_id = user.id` using the user's SSR cookie session client, so PostgreSQL RLS policies also apply.
+- **Least-privilege RLS:** `profiles` `INSERT` and `knowledge_documents` `UPDATE` policies were intentionally omitted because application code does not perform those operations.
 - **Client-side agent creation:** `CreateAgentDialog` inserts directly into `projects` and `prompts` from the browser using the Supabase anon client under RLS rather than through a server API route.
 - **In-memory rate limiting:** Chosen for zero external dependencies; trade-off is per-instance state that resets on restart and is not shared across horizontal replicas.
 - **Sequential embedding & no streaming on upload:** `/api/knowledge/embed` processes chunks sequentially (`maxDuration = 60`), whereas `POST /api/chat` streams NDJSON chunks to reduce time-to-first-token on Groq responses.
+
+## 7. Limitations
+
+- **IVFFlat index recall with `project_id` filtering:** `knowledge_chunks_embedding_idx` uses `ivfflat (embedding vector_cosine_ops) WITH (lists = '100')`, while `match_knowledge_chunks` filters `WHERE kc.project_id = match_project_id AND kc.embedding IS NOT NULL`. Under default `ivfflat.probes = 1`, PostgreSQL scans only the closest inverted list(s) globally before applying the `project_id` filter, which can return fewer than `match_count` rows or miss relevant chunks when a project's vectors reside in other lists. Increasing `ivfflat.probes` or migrating to HNSW / per-tenant partitioning would mitigate this if recall degrades at scale.
+- **Owner-only chat:** Only the signed-in agent owner can chat via the dashboard; no public widget or unauthenticated chat endpoint exists.
+- **Per-instance rate limiting:** In-memory sliding windows in `lib/rate-limit.ts` reset on restart and are not shared across multiple instances.
+- **Rule-based query expansion & sequential embeddings:** Query expansion uses a fixed keyword dictionary (`lib/rag/expand.ts`), and `/api/knowledge/embed` embeds chunks sequentially inside a 60s route timeout.

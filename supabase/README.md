@@ -1,25 +1,18 @@
 # Supabase Migrations
 
-This directory contains SQL migrations reconstructed from the live Supabase schema dump.
+This directory contains SQL migrations matching the live Supabase database schema, storage configuration, RLS policies, and indexes.
 
 ## Files
 
-- `migrations/20261212000001_baseline.sql`: Reproduces the live schema (`vector` extension, all 7 `public` tables, foreign keys, `ivfflat` and `btree` indexes, `match_knowledge_chunks`, `on_auth_user_created` trigger, and the RLS policies already active in production). Note: the body of `public.handle_new_user()` was inferred from the `profiles` columns and `on_auth_user_created` trigger because function bodies outside `match_knowledge_chunks` were not in the dump.
-- `migrations/20261212000002_proposed_rls.sql`: **Proposed (not yet applied)** RLS additions filling policy gaps found in the dump (`DELETE` on `messages`, `INSERT` on `profiles`, and `UPDATE` on `knowledge_documents`).
+- `migrations/20261212000001_baseline.sql`: Baseline schema (`pgcrypto` and `vector` extensions, all 7 `public` tables, foreign keys, initial `btree` and `ivfflat` indexes, `public.handle_new_user()`, `on_auth_user_created` trigger, `match_knowledge_chunks`, and RLS policies on all 7 tables).
+- `migrations/20261212000002_storage_bucket_and_policies.sql`: Creates the private `knowledge-base` storage bucket (`public = false`) and idempotent folder-scoped RLS policies on `storage.objects` (`INSERT`, `SELECT`, `DELETE` restricted to `(storage.foldername(name))[1] = (select auth.uid()::text)`).
+- `migrations/20261212000003_messages_delete_policy_and_indexes.sql`: Adds the idempotent owner-only `DELETE` policy on `public.messages` (via `conversations` and `projects`) and `btree` indexes on `projects(user_id)`, `prompts(project_id)`, `conversations(project_id)`, and `messages(conversation_id)`. **Already applied to the live database.**
 
-> **Warning:** Review `migrations/20261212000002_proposed_rls.sql` carefully before applying it to your live database, and back up your database first.
+## Policy Decisions
 
-## Applying Migrations
+- **`profiles` `INSERT` and `knowledge_documents` `UPDATE` policies intentionally skipped:** Reviewed under the principle of least privilege and omitted because application code never inserts into `public.profiles` directly (handled by the `SECURITY DEFINER` `handle_new_user()` trigger) and never updates `public.knowledge_documents` rows.
 
-### Existing live project (only apply `proposed_rls` after review)
-
-Because `20261212000001_baseline.sql` represents the schema already running in production, do not re-run it blindly against the live database without checking for existing objects. To apply only the proposed RLS additions:
-
-1. Open your Supabase Dashboard -> **SQL Editor** (or use `supabase db push` if your CLI migration history is synced).
-2. Review `supabase/migrations/20261212000002_proposed_rls.sql`.
-3. Run it in a staging project first, then in production.
-
-### Fresh Supabase project
+## Applying Migrations (Fresh Project)
 
 Using the Supabase CLI:
 
@@ -28,4 +21,4 @@ supabase link --project-ref <your-project-ref>
 supabase db push
 ```
 
-Or paste `20261212000001_baseline.sql` (and optionally `20261212000002_proposed_rls.sql` after review) into the Supabase SQL Editor. You must also create a private Supabase Storage bucket named `knowledge-base` with authenticated access policies scoped to `${auth.uid()}/...` paths.
+Or run the migration files in numerical order (`000001` -> `000002` -> `000003`) in the Supabase Dashboard **SQL Editor**.

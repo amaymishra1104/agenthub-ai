@@ -102,26 +102,7 @@ CREATE INDEX IF NOT EXISTS knowledge_chunks_embedding_idx
 -- Functions & Auth Profile Trigger
 -- ============================================================================
 
--- Note: Live auth.users has trigger on_auth_user_created calling handle_new_user().
--- The function body was not in the schema dump; this implementation matches the
--- profiles columns (id, email, full_name) for fresh-database bootstrap.
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  INSERT INTO public.profiles (id, email, full_name)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    NEW.raw_user_meta_data ->> 'full_name'
-  )
-  ON CONFLICT (id) DO NOTHING;
-  RETURN NEW;
-END;
-$$;
+create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path to 'public' as $function$ begin insert into public.profiles (id, email) values (new.id, new.email); return new; end; $function$;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
